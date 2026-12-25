@@ -223,7 +223,7 @@ export async function scanAndSyncLibrary(): Promise<void> {
                 try {
                     const id = Number(idStr);
                     await invoke("db_remove_download", { id });
-                    await useDownloadStore.getState().deleteOfflineItem(id);
+                    await useDownloadStore.getState().deleteOfflineItem(id, false);
                 } catch (e) {
                     console.error("Failed to remove orphaned item:", e);
                 }

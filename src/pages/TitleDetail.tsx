@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom";
 import CinematicLoader from "@/components/ui/CinematicLoader";
-import { ChevronLeft, Play, Plus, Star, StarHalf, Check, ChevronDown, ExternalLink } from "lucide-react";
+import { ChevronLeft, Play, Plus, Star, StarHalf, Check, ChevronDown, ExternalLink, Film } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import EpisodeList from "@/components/title/EpisodeList";
 import { useDownloadStore } from "@/store/downloads";
 import { useSettingsStore } from "@/store/settings";
 import { isTauri, openExternalPlayer } from "@/lib/platform";
+import { findPublicDomainMatch } from "@/lib/providers/internet-archive";
 
 // ──────────────────── helpers ────────────────────
 
@@ -78,7 +79,7 @@ const TitleDetailPage = () => {
 
     const offlineLibrary = useDownloadStore((s) => s.offlineLibrary);
     const episodeLibrary = useDownloadStore((s) => s.episodeLibrary);
-    const { preferredExternalPlayer } = useSettingsStore();
+    const { preferredExternalPlayer, watchRegion } = useSettingsStore();
 
     const getPlayerLabel = () => {
         if (preferredExternalPlayer === 'vlc') return 'VLC';
@@ -110,9 +111,9 @@ const TitleDetailPage = () => {
         retry: 1,
     });
 
-    const { data: providers } = useQuery<any>({
-        queryKey: ["watchProviders", numId, mediaType],
-        queryFn: () => getWatchProviders(numId, mediaType),
+    const { data: providers } = useQuery({
+        queryKey: ["watchProviders", numId, mediaType, watchRegion],
+        queryFn: () => getWatchProviders(numId, mediaType, watchRegion),
         enabled: !!numId,
     });
 
@@ -126,6 +127,19 @@ const TitleDetailPage = () => {
         queryKey: ["externalIds", numId, mediaType],
         queryFn: () => getExternalIds(numId, mediaType),
         enabled: !!numId,
+    });
+
+    const detailTitle = details ? (mediaType === "movie" ? details.title : details.name) : "";
+    const detailYear = details ? ((mediaType === "movie" ? details.release_date : details.first_air_date) ?? "").slice(0, 4) : "";
+    const isClassicCandidate =
+        mediaType === "movie" && !!detailTitle && !!detailYear && Number(detailYear) > 0 && Number(detailYear) <= 1980;
+
+    const { data: archiveMatch } = useQuery({
+        queryKey: ["archiveMatch", numId, detailTitle, detailYear],
+        queryFn: () => findPublicDomainMatch(detailTitle, detailYear),
+        enabled: isClassicCandidate,
+        staleTime: 1000 * 60 * 60,
+        retry: 0,
     });
 
     const imdbId = externalIds?.imdb_id;
@@ -327,6 +341,15 @@ const TitleDetailPage = () => {
                                 </>
                             )}
 
+                            {archiveMatch && (
+                                <Link to={`/watch/archive?ia=${encodeURIComponent(archiveMatch.identifier)}&title=${encodeURIComponent(title)}`}>
+                                    <Button className="gap-2 bg-[#34C759] hover:bg-[#28a745] text-black font-bold border-none h-11 px-5">
+                                        <Film className="w-4 h-4" />
+                                        Watch Free on Internet Archive
+                                    </Button>
+                                </Link>
+                            )}
+
                             {trailer && (
                                 <Dialog>
                                     <DialogTrigger asChild>
@@ -382,12 +405,23 @@ const TitleDetailPage = () => {
 
                         {/* Where to Watch Legally */}
                         <div className="mt-6 p-4 rounded-xl bg-[#1C1C1E]/85 border border-[#3A3A3C] space-y-3">
-                            <h2 className="text-xs font-black uppercase tracking-widest text-white">
-                                Where to Watch Legally
-                            </h2>
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <h2 className="text-xs font-black uppercase tracking-widest text-white">
+                                    Where to Watch Legally
+                                </h2>
+                                <Link
+                                    to="/settings"
+                                    className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#2C2C2E] text-[#AEAEB2] border border-[#3A3A3C] hover:text-white transition-colors"
+                                    title="Change watch region in Settings"
+                                >
+                                    {providers?.matchedRegion && providers.matchedRegion !== watchRegion
+                                        ? `Showing ${providers.matchedRegion} fallback`
+                                        : `Region: ${watchRegion}`}
+                                </Link>
+                            </div>
                             {!hasAnyProviders ? (
                                 <p className="text-[#AEAEB2] text-xs">
-                                    No official streaming, rental, or purchase providers listed for your region yet.
+                                    No official streaming, rental, or purchase providers listed for {watchRegion} yet.
                                 </p>
                             ) : (
                                 <div className="space-y-2.5">

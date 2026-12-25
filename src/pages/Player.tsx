@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, AlertTriangle, Home, HardDrive } from "lucide-react";
+import { ArrowLeft, AlertTriangle, Home, HardDrive, Film } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getMovieDetails, getTVDetails } from "@/lib/tmdb";
 import { Button } from "@/components/ui/button";
 import { getOfflineStreamUrl } from "@/lib/downloads/manager";
 import { useDownloadStore } from "@/store/downloads";
+import { resolveArchiveStream, type ArchiveSubtitleTrack } from "@/lib/providers/internet-archive";
 import VideoPlayer from "@/components/player/VideoPlayer";
 
 const PlayerPage = () => {
@@ -13,9 +14,13 @@ const PlayerPage = () => {
     const [queryParams] = useSearchParams();
     const navigate = useNavigate();
 
+    const iaId = queryParams.get("ia")?.trim() || null;
+    const iaTitle = queryParams.get("title")?.trim() || null;
+    const isArchive = Boolean(iaId);
+
     const mediaType = (queryParams.get("type") ?? "movie") as "movie" | "tv";
     const isMovie = mediaType === "movie";
-    const numId = Number(id);
+    const numId = isArchive ? 0 : Number(id);
     const season = parseInt(queryParams.get("s") || "1", 10);
     const episode = parseInt(queryParams.get("e") || "1", 10);
 
@@ -25,34 +30,38 @@ const PlayerPage = () => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [showUI, setShowUI] = useState(true);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const [offlineUrl, setOfflineUrl] = useState<string | null>(null);
+    const [streamUrl, setStreamUrl] = useState<string | null>(null);
+    const [archiveTitle, setArchiveTitle] = useState<string | null>(null);
+    const [archiveSubtitles, setArchiveSubtitles] = useState<ArchiveSubtitleTrack[]>([]);
+    const [archiveError, setArchiveError] = useState<string | null>(null);
     const [resolving, setResolving] = useState(true);
 
     const localTask = useMemo(() => {
-        if (!numId || isNaN(numId)) return undefined;
+        if (isArchive || !numId || isNaN(numId)) return undefined;
         if (isMovie) {
             return offlineLibrary[numId];
         }
         return episodeLibrary[`${numId}:s${season}e${episode}`];
-    }, [isMovie, numId, season, episode, offlineLibrary, episodeLibrary]);
+    }, [isArchive, isMovie, numId, season, episode, offlineLibrary, episodeLibrary]);
 
-    const filePath = localTask?.filePath;
+    const filePath = isArchive ? `ia:${iaId}` : localTask?.filePath;
 
     const nextEpisodeKey = useMemo(() => {
-        if (isMovie || !numId || isNaN(numId)) return undefined;
+        if (isArchive || isMovie || !numId || isNaN(numId)) return undefined;
         const key = `${numId}:s${season}e${episode + 1}`;
         return episodeLibrary[key] ? key : undefined;
-    }, [isMovie, numId, season, episode, episodeLibrary]);
+    }, [isArchive, isMovie, numId, season, episode, episodeLibrary]);
 
     // Optional metadata enrichment — never blocks offline playback if TMDB is unreachable.
     const { data: tmdbData } = useQuery<any>({
         queryKey: ["playerMeta", numId, mediaType],
         queryFn: () => (isMovie ? getMovieDetails(numId) : getTVDetails(numId)),
-        enabled: !!numId && !isNaN(numId) && !!import.meta.env.VITE_TMDB_READ_TOKEN,
+        enabled: !isArchive && !!numId && !isNaN(numId) && !!import.meta.env.VITE_TMDB_READ_TOKEN,
         retry: 0,
     });
 
     const title = useMemo(() => {
+        if (isArchive) return iaTitle || archiveTitle || iaId || "Public Domain Classic";
         if (localTask?.media?.title) return localTask.media.title;
         if (tmdbData) {
             const base = isMovie ? tmdbData.title : tmdbData.name;
@@ -60,16 +69,42 @@ const PlayerPage = () => {
             return base || `Title ${numId}`;
         }
         return `Title ${numId}`;
-    }, [localTask, tmdbData, isMovie, season, episode, numId]);
+    }, [isArchive, iaTitle, archiveTitle, iaId, localTask, tmdbData, isMovie, season, episode, numId]);
 
     useEffect(() => {
         let cancelled = false;
         setResolving(true);
+        setArchiveError(null);
+        setArchiveSubtitles([]);
 
         const resolveUrl = async () => {
+            if (isArchive && iaId) {
+                try {
+                    const resolved = await resolveArchiveStream(iaId);
+                    if (!cancelled) {
+                        if (resolved) {
+                            setStreamUrl(resolved.streamUrl);
+                            setArchiveTitle(resolved.title);
+                            setArchiveSubtitles(resolved.subtitles);
+                        } else {
+                            setStreamUrl(null);
+                            setArchiveError("No browser-playable MP4 or WebM file was found for this item.");
+                        }
+                        setResolving(false);
+                    }
+                } catch (err) {
+                    if (!cancelled) {
+                        setStreamUrl(null);
+                        setArchiveError(err instanceof Error ? err.message : String(err));
+                        setResolving(false);
+                    }
+                }
+                return;
+            }
+
             if (!numId || isNaN(numId)) {
                 if (!cancelled) {
-                    setOfflineUrl(null);
+                    setStreamUrl(null);
                     setResolving(false);
                 }
                 return;
@@ -80,7 +115,7 @@ const PlayerPage = () => {
                 isMovie ? undefined : episode
             );
             if (!cancelled) {
-                setOfflineUrl(url);
+                setStreamUrl(url);
                 setResolving(false);
             }
         };
@@ -89,7 +124,7 @@ const PlayerPage = () => {
         return () => {
             cancelled = true;
         };
-    }, [numId, isMovie, season, episode, filePath]);
+    }, [isArchive, iaId, numId, isMovie, season, episode, filePath]);
 
     const handleMouseMove = useCallback(() => {
         setShowUI(true);
@@ -111,7 +146,7 @@ const PlayerPage = () => {
             <div className="w-screen h-screen bg-[#0D0D0D] flex items-center justify-center text-white gap-3">
                 <div className="w-8 h-8 rounded-full border-2 border-[#E50914] border-t-transparent animate-spin" />
                 <span className="font-black text-xs uppercase tracking-widest animate-pulse">
-                    Loading local media...
+                    {isArchive ? "Loading public-domain stream..." : "Loading local media..."}
                 </span>
             </div>
         );
@@ -129,7 +164,11 @@ const PlayerPage = () => {
                     <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => (window.history.length > 2 ? navigate(-1) : navigate(`/title/${numId}?type=${mediaType}`))}
+                        onClick={() =>
+                            window.history.length > 2
+                                ? navigate(-1)
+                                : navigate(isArchive ? "/archive" : `/title/${numId}?type=${mediaType}`)
+                        }
                         className="rounded-full bg-white/5 hover:bg-white/10 text-white mt-1"
                         title="Go Back"
                     >
@@ -147,7 +186,7 @@ const PlayerPage = () => {
                     <div className="flex flex-col">
                         <h1 className="text-white font-bold text-lg leading-tight">{title}</h1>
                         <span className="text-white/40 text-[10px] uppercase tracking-widest">
-                            Local Library Playback
+                            {isArchive ? "Public Domain · Internet Archive" : "Local Library Playback"}
                         </span>
                     </div>
                 </div>
@@ -155,10 +194,12 @@ const PlayerPage = () => {
 
             {/* Content Area */}
             <div className="absolute inset-0 bg-black flex items-center justify-center overflow-hidden">
-                {!offlineUrl ? (
+                {!streamUrl ? (
                     <div className="flex flex-col items-center justify-center text-center p-8 gap-6 max-w-lg">
                         <div className="p-4 rounded-full bg-yellow-500/10 border border-yellow-500/20">
-                            {localTask ? (
+                            {isArchive ? (
+                                <Film className="w-10 h-10 text-[#34C759]" />
+                            ) : localTask ? (
                                 <AlertTriangle className="w-10 h-10 text-yellow-500" />
                             ) : (
                                 <HardDrive className="w-10 h-10 text-[#AEAEB2]" />
@@ -166,36 +207,51 @@ const PlayerPage = () => {
                         </div>
                         <div>
                             <h2 className="text-white text-xl font-bold mb-2">
-                                No local file in your library
+                                {isArchive ? "Could not play this Archive item" : "No local file in your library"}
                             </h2>
                             <p className="text-[#AEAEB2] text-sm">
-                                Add this {isMovie ? "movie" : "episode"} to your StreamVault library folder and scan it from Library to watch offline.
+                                {isArchive
+                                    ? archiveError || "Internet Archive did not return a playable video file for this title."
+                                    : `Add this ${isMovie ? "movie" : "episode"} to your StreamVault library folder and scan it from Library to watch offline.`}
                             </p>
                         </div>
                         <div className="flex flex-wrap justify-center gap-3">
-                            <Button
-                                onClick={() => navigate(`/title/${numId}?type=${mediaType}`)}
-                                className="bg-[#E50914] hover:bg-[#B00610] rounded-full px-6"
-                            >
-                                View Title Details
-                            </Button>
-                            <Button
-                                onClick={() => navigate("/downloads")}
-                                variant="outline"
-                                className="border-[#3A3A3C] text-white hover:bg-white/5 rounded-full px-6"
-                            >
-                                Open Library
-                            </Button>
+                            {isArchive ? (
+                                <Button
+                                    onClick={() => navigate("/archive")}
+                                    className="bg-[#34C759] hover:bg-[#28a745] text-black font-bold rounded-full px-6"
+                                >
+                                    Back to Classics
+                                </Button>
+                            ) : (
+                                <>
+                                    <Button
+                                        onClick={() => navigate(`/title/${numId}?type=${mediaType}`)}
+                                        className="bg-[#E50914] hover:bg-[#B00610] rounded-full px-6"
+                                    >
+                                        View Title Details
+                                    </Button>
+                                    <Button
+                                        onClick={() => navigate("/downloads")}
+                                        variant="outline"
+                                        className="border-[#3A3A3C] text-white hover:bg-white/5 rounded-full px-6"
+                                    >
+                                        Open Library
+                                    </Button>
+                                </>
+                            )}
                         </div>
                     </div>
                 ) : (
                     <VideoPlayer
                         mediaId={numId}
-                        offlineSrc={offlineUrl}
+                        offlineSrc={streamUrl}
                         filePath={filePath}
                         nextEpisodeKey={nextEpisodeKey}
                         title={title}
                         containerRef={containerRef}
+                        isRemoteStream={isArchive}
+                        externalSubtitles={archiveSubtitles}
                     />
                 )}
             </div>

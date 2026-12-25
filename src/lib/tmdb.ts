@@ -184,12 +184,35 @@ export const getDiverseSwipeDeck = async () => {
 
 
 // ─── WATCH PROVIDERS ─────────────────────────────────────────
+export interface WatchProvidersResult {
+    flatrate?: TMDBProvider[];
+    rent?: TMDBProvider[];
+    buy?: TMDBProvider[];
+    link?: string;
+    matchedRegion: string | null;
+}
+
 export const getWatchProviders = async (
     id: number,
-    mediaType: 'movie' | 'tv' = 'movie'
-): Promise<{ flatrate?: TMDBProvider[]; rent?: TMDBProvider[]; buy?: TMDBProvider[] } | null> => {
+    mediaType: 'movie' | 'tv' = 'movie',
+    region = 'KE'
+): Promise<WatchProvidersResult> => {
     const data = await tmdbFetch<TMDBWatchProviders>(`/${mediaType}/${id}/watch/providers`);
-    return data.results?.KE ?? data.results?.US ?? null;
+    const results = data.results ?? {};
+    const requested = results[region];
+    if (requested && (requested.flatrate?.length || requested.rent?.length || requested.buy?.length)) {
+        return { ...requested, matchedRegion: region };
+    }
+    if (region !== 'US') {
+        const fallback = results.US;
+        if (fallback && (fallback.flatrate?.length || fallback.rent?.length || fallback.buy?.length)) {
+            return { ...fallback, matchedRegion: 'US' };
+        }
+    }
+    if (requested) {
+        return { ...requested, matchedRegion: region };
+    }
+    return { matchedRegion: null };
 };
 
 // ─── CONFIGURATION ───────────────────────────────────────────

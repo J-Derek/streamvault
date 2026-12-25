@@ -1,6 +1,7 @@
 use base64::{engine::general_purpose, Engine as _};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -90,6 +91,7 @@ fn get_streamvault_dir(app: &AppHandle) -> PathBuf {
 }
 
 /// Ensures `target` exists and resolves inside `allowed_root` (component-wise).
+#[cfg(test)]
 fn canonicalize_within_dir(target: &Path, allowed_root: &Path) -> Result<PathBuf, String> {
     let canonical_root = allowed_root
         .canonicalize()
@@ -112,6 +114,84 @@ fn strip_windows_verbatim_prefix(path: &Path) -> String {
     } else {
         s.into_owned()
     }
+}
+
+fn is_filesystem_root(path: &Path) -> bool {
+    path.parent().is_none()
+}
+
+fn canonicalize_within_any_dir(target: &Path, allowed_roots: &[PathBuf]) -> Result<PathBuf, String> {
+    let canonical_target = target
+        .canonicalize()
+        .map_err(|e| format!("File unavailable: {}", e))?;
+
+    for root in allowed_roots {
+        if let Ok(canonical_root) = root.canonicalize() {
+            if canonical_target.starts_with(&canonical_root) {
+                return Ok(canonical_target);
+            }
+        }
+    }
+
+    Err("Access denied: path is outside your StreamVault library folders.".to_string())
+}
+
+fn paths_equal(a: &Path, b: &Path) -> bool {
+    let sa = strip_windows_verbatim_prefix(&a.canonicalize().unwrap_or_else(|_| a.to_path_buf()));
+    let sb = strip_windows_verbatim_prefix(&b.canonicalize().unwrap_or_else(|_| b.to_path_buf()));
+    #[cfg(target_os = "windows")]
+    {
+        sa.eq_ignore_ascii_case(&sb)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        sa == sb
+    }
+}
+
+fn load_library_folders(app_data: &Path) -> Vec<PathBuf> {
+    let config_path = app_data.join("library_folders.json");
+    let raw = match std::fs::read_to_string(&config_path) {
+        Ok(c) => c,
+        Err(_) => return vec![],
+    };
+    let entries: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
+    let mut valid = Vec::new();
+    for entry in entries {
+        let p = PathBuf::from(entry.trim());
+        if p.is_dir() && !is_filesystem_root(&p) {
+            if let Ok(canon) = p.canonicalize() {
+                if !is_filesystem_root(&canon) && !valid.iter().any(|existing: &PathBuf| paths_equal(existing, &canon)) {
+                    valid.push(canon);
+                }
+            }
+        }
+    }
+    valid
+}
+
+fn save_library_folders(app: &AppHandle, folders: &[PathBuf]) -> Result<(), String> {
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Could not resolve app data dir: {}", e))?;
+    std::fs::create_dir_all(&app_data)
+        .map_err(|e| format!("Could not create app data dir: {}", e))?;
+    let serialized: Vec<String> = folders.iter().map(|p| strip_windows_verbatim_prefix(p)).collect();
+    let json = serde_json::to_string_pretty(&serialized).map_err(|e| e.to_string())?;
+    std::fs::write(app_data.join("library_folders.json"), json).map_err(|e| e.to_string())
+}
+
+fn get_allowed_library_dirs(app: &AppHandle, state: &AppState) -> Vec<PathBuf> {
+    let default_dir = get_streamvault_dir(app);
+    let mut dirs = vec![default_dir];
+    let extras = lock_or_recover(&state.library_folders);
+    for folder in extras.iter() {
+        if !dirs.iter().any(|d| paths_equal(d, folder)) {
+            dirs.push(folder.clone());
+        }
+    }
+    dirs
 }
 
 fn has_allowed_extension(path: &Path, allowed: &[&str]) -> bool {
@@ -283,16 +363,18 @@ pub struct AppState {
     pub download_db: DownloadDb,
     pub proxy_port: Mutex<u16>,
     pub proxy_token: String,
+    pub library_folders: Mutex<Vec<PathBuf>>,
 }
 
 impl AppState {
-    fn new(db_path: PathBuf) -> Result<Self, String> {
+    fn new(db_path: PathBuf, initial_folders: Vec<PathBuf>) -> Result<Self, String> {
         let download_db =
             DownloadDb::new(db_path).map_err(|e| format!("Failed to initialize download database: {}", e))?;
         Ok(AppState {
             download_db,
             proxy_port: Mutex::new(8083),
             proxy_token: generate_proxy_token(),
+            library_folders: Mutex::new(initial_folders),
         })
     }
 }
@@ -301,6 +383,12 @@ impl AppState {
 struct ProxyConfig {
     port: u16,
     token: String,
+}
+
+#[derive(Serialize)]
+struct LibraryFoldersResponse {
+    default_folder: String,
+    extra_folders: Vec<String>,
 }
 
 #[tauri::command]
@@ -317,9 +405,160 @@ fn get_proxy_config(state: tauri::State<'_, AppState>) -> ProxyConfig {
 }
 
 #[tauri::command]
-async fn delete_file_by_path(app: AppHandle, path: String) -> Result<(), String> {
-    let streamvault_dir = get_streamvault_dir(&app);
-    let safe_path = canonicalize_within_dir(Path::new(&path), &streamvault_dir)?;
+async fn browse_library_folder() -> Result<Option<String>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let script = r#"
+            Add-Type -AssemblyName System.Windows.Forms;
+            $dialog = New-Object System.Windows.Forms.FolderBrowserDialog;
+            $dialog.Description = "Select Media Library Folder";
+            $dialog.ShowNewFolderButton = $false;
+            if ($dialog.ShowDialog() -eq "OK") {
+                Write-Output $dialog.SelectedPath
+            }
+        "#;
+
+        let output = Command::new("powershell")
+            .args(["-NoProfile", "-STA", "-Command", script])
+            .output()
+            .map_err(|e| format!("Failed to open folder dialog: {}", e))?;
+
+        if output.status.success() {
+            let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if !path.is_empty() {
+                return Ok(Some(path));
+            }
+        }
+        Ok(None)
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let script = r#"POSIX path of (choose folder with prompt "Select Media Library Folder")"#;
+        let output = Command::new("osascript")
+            .args(["-e", script])
+            .output()
+            .map_err(|e| format!("Failed to open folder dialog: {}", e))?;
+
+        if output.status.success() {
+            let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if !path.is_empty() {
+                return Ok(Some(path));
+            }
+        }
+        Ok(None)
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(output) = Command::new("zenity")
+            .args([
+                "--file-selection",
+                "--directory",
+                "--title=Select Media Library Folder",
+            ])
+            .output()
+        {
+            if output.status.success() {
+                let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if !path.is_empty() {
+                    return Ok(Some(path));
+                }
+            }
+        }
+        Ok(None)
+    }
+}
+
+#[tauri::command]
+fn get_library_folders(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<LibraryFoldersResponse, String> {
+    let default_folder = strip_windows_verbatim_prefix(&get_streamvault_dir(&app));
+    let extra_folders = lock_or_recover(&state.library_folders)
+        .iter()
+        .map(|p| strip_windows_verbatim_prefix(p))
+        .collect();
+    Ok(LibraryFoldersResponse {
+        default_folder,
+        extra_folders,
+    })
+}
+
+#[tauri::command]
+fn add_library_folder(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    folder_path: String,
+) -> Result<Vec<String>, String> {
+    let trimmed = folder_path.trim();
+    if trimmed.is_empty() {
+        return Err("Folder path cannot be empty.".to_string());
+    }
+    let path = PathBuf::from(trimmed);
+    if !path.is_dir() {
+        return Err("Selected path is not a valid folder.".to_string());
+    }
+    let canonical = path
+        .canonicalize()
+        .map_err(|e| format!("Could not resolve folder path: {}", e))?;
+    if is_filesystem_root(&canonical) {
+        return Err("For safety, you cannot add an entire drive or filesystem root.".to_string());
+    }
+
+    let default_dir = get_streamvault_dir(&app);
+    if paths_equal(&canonical, &default_dir) {
+        return Err("This is already your default StreamVault folder.".to_string());
+    }
+
+    let snapshot = {
+        let mut folders = lock_or_recover(&state.library_folders);
+        if folders.iter().any(|existing| paths_equal(existing, &canonical)) {
+            return Err("This folder is already in your library.".to_string());
+        }
+        folders.push(canonical);
+        folders.clone()
+    };
+
+    save_library_folders(&app, &snapshot)?;
+    Ok(snapshot
+        .iter()
+        .map(|p| strip_windows_verbatim_prefix(p))
+        .collect())
+}
+
+#[tauri::command]
+fn remove_library_folder(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    folder_path: String,
+) -> Result<Vec<String>, String> {
+    let target = PathBuf::from(folder_path.trim());
+    let snapshot = {
+        let mut folders = lock_or_recover(&state.library_folders);
+        folders.retain(|existing| {
+            !paths_equal(existing, &target)
+                && strip_windows_verbatim_prefix(existing) != folder_path.trim()
+        });
+        folders.clone()
+    };
+
+    save_library_folders(&app, &snapshot)?;
+    Ok(snapshot
+        .iter()
+        .map(|p| strip_windows_verbatim_prefix(p))
+        .collect())
+}
+
+#[tauri::command]
+async fn delete_file_by_path(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    path: String,
+) -> Result<(), String> {
+    let allowed_roots = get_allowed_library_dirs(&app, &state);
+    let safe_path = canonicalize_within_any_dir(Path::new(&path), &allowed_roots)?;
     if !safe_path.is_file() {
         return Err("Target path is not a file.".to_string());
     }
@@ -333,12 +572,12 @@ async fn delete_media_file(
     state: tauri::State<'_, AppState>,
     id: u32,
 ) -> Result<(), String> {
-    let streamvault_dir = get_streamvault_dir(&app);
+    let allowed_roots = get_allowed_library_dirs(&app, &state);
 
     if let Ok(Some(record)) = state.download_db.get(id as i64) {
         let path = Path::new(&record.file_path);
         if path.exists() {
-            let safe_path = canonicalize_within_dir(path, &streamvault_dir)?;
+            let safe_path = canonicalize_within_any_dir(path, &allowed_roots)?;
             if safe_path.is_file() {
                 let _ = std::fs::remove_file(&safe_path);
             }
@@ -364,7 +603,7 @@ async fn browse_custom_player() -> Result<Option<String>, String> {
         "#;
 
         let output = Command::new("powershell")
-            .args(["-NoProfile", "-Command", script])
+            .args(["-NoProfile", "-STA", "-Command", script])
             .output()
             .map_err(|e| format!("Failed to open file dialog: {}", e))?;
 
@@ -529,7 +768,7 @@ async fn open_in_external_player(
     file_path: Option<String>,
     player_path: Option<String>,
 ) -> Result<(), String> {
-    let streamvault_dir = get_streamvault_dir(&app);
+    let allowed_roots = get_allowed_library_dirs(&app, &state);
 
     let candidate_path = if let Some(fp) = file_path {
         if !fp.trim().is_empty() {
@@ -554,7 +793,7 @@ async fn open_in_external_player(
 
     let candidate =
         candidate_path.ok_or_else(|| "Could not find this media file on disk.".to_string())?;
-    let safe_path = canonicalize_within_dir(&candidate, &streamvault_dir)?;
+    let safe_path = canonicalize_within_any_dir(&candidate, &allowed_roots)?;
 
     if !safe_path.is_file() || !has_allowed_extension(&safe_path, VIDEO_EXTENSIONS) {
         return Err("Target file is not a supported video inside your library.".to_string());
@@ -732,9 +971,9 @@ async fn get_playable_url(
     state: tauri::State<'_, AppState>,
     id: u32,
 ) -> Result<String, String> {
-    let streamvault_dir = get_streamvault_dir(&app);
+    let allowed_roots = get_allowed_library_dirs(&app, &state);
     if let Some(record) = state.download_db.get(id as i64)? {
-        let safe_path = canonicalize_within_dir(Path::new(&record.file_path), &streamvault_dir)?;
+        let safe_path = canonicalize_within_any_dir(Path::new(&record.file_path), &allowed_roots)?;
         if safe_path.is_file() && has_allowed_extension(&safe_path, VIDEO_EXTENSIONS) {
             let clean_path = strip_windows_verbatim_prefix(&safe_path);
             let encoded: String =
@@ -778,22 +1017,9 @@ async fn db_list_downloads(
 
 #[tauri::command]
 async fn db_remove_download(
-    app: AppHandle,
     state: tauri::State<'_, AppState>,
     id: i64,
 ) -> Result<(), String> {
-    let streamvault_dir = get_streamvault_dir(&app);
-
-    if let Ok(Some(record)) = state.download_db.get(id) {
-        let path = Path::new(&record.file_path);
-        if path.exists() {
-            let safe_path = canonicalize_within_dir(path, &streamvault_dir)?;
-            if safe_path.is_file() {
-                let _ = std::fs::remove_file(&safe_path);
-            }
-        }
-    }
-
     state.download_db.remove(id)
 }
 
@@ -813,6 +1039,7 @@ fn walk_library_videos(
     tag_regex: &Regex,
     year_regex: &Regex,
     tv_regex: &Regex,
+    seen_paths: &mut HashSet<PathBuf>,
     results: &mut Vec<ScannedFile>,
 ) {
     let entries = match std::fs::read_dir(dir) {
@@ -823,10 +1050,15 @@ fn walk_library_videos(
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            walk_library_videos(&path, tag_regex, year_regex, tv_regex, results);
+            walk_library_videos(&path, tag_regex, year_regex, tv_regex, seen_paths, results);
             continue;
         }
         if !path.is_file() || !has_allowed_extension(&path, SCAN_EXTENSIONS) {
+            continue;
+        }
+
+        let canonical_key = path.canonicalize().unwrap_or_else(|_| path.clone());
+        if !seen_paths.insert(canonical_key) {
             continue;
         }
 
@@ -853,7 +1085,7 @@ fn walk_library_videos(
         }
 
         results.push(ScannedFile {
-            file_path: path.to_string_lossy().to_string(),
+            file_path: strip_windows_verbatim_prefix(&path),
             parsed_title: parsed.parsed_title,
             parsed_year: parsed.parsed_year,
             file_size,
@@ -875,22 +1107,37 @@ fn build_scan_regexes() -> Result<(Regex, Regex, Regex), String> {
 }
 
 #[tauri::command]
-async fn scan_local_library(app: AppHandle) -> Result<Vec<ScannedFile>, String> {
-    let streamvault_dir = get_streamvault_dir(&app);
-    if !streamvault_dir.exists() {
-        return Ok(vec![]);
-    }
-
+async fn scan_local_library(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<ScannedFile>, String> {
+    let allowed_roots = get_allowed_library_dirs(&app, &state);
     let (tag_regex, year_regex, tv_regex) = build_scan_regexes()?;
+    let mut seen_paths = HashSet::new();
     let mut results = Vec::new();
-    walk_library_videos(&streamvault_dir, &tag_regex, &year_regex, &tv_regex, &mut results);
+    for dir in &allowed_roots {
+        if dir.is_dir() {
+            walk_library_videos(
+                dir,
+                &tag_regex,
+                &year_regex,
+                &tv_regex,
+                &mut seen_paths,
+                &mut results,
+            );
+        }
+    }
     Ok(results)
 }
 
 #[tauri::command]
-fn find_subtitle_files(app: AppHandle, file_path: String) -> Result<Vec<String>, String> {
-    let streamvault_dir = get_streamvault_dir(&app);
-    let safe_path = canonicalize_within_dir(Path::new(&file_path), &streamvault_dir)?;
+fn find_subtitle_files(
+    app: AppHandle,
+    state: tauri::State<'_, AppState>,
+    file_path: String,
+) -> Result<Vec<String>, String> {
+    let allowed_roots = get_allowed_library_dirs(&app, &state);
+    let safe_path = canonicalize_within_any_dir(Path::new(&file_path), &allowed_roots)?;
     let mut subtitles = Vec::new();
 
     if let (Some(parent), Some(stem)) = (safe_path.parent(), safe_path.file_stem()) {
@@ -1021,13 +1268,18 @@ fn handle_media_request(
     };
 
     let decoded_str = decode_media_path(&raw_path);
-    let streamvault_dir = get_streamvault_dir(app_handle);
+    let state = app_handle.state::<AppState>();
+    let allowed_roots = get_allowed_library_dirs(app_handle, &state);
     let candidate = {
         let p = Path::new(&decoded_str);
         if p.is_absolute() || decoded_str.contains(':') || decoded_str.starts_with('/') || decoded_str.starts_with('\\') {
             PathBuf::from(&decoded_str)
         } else {
-            streamvault_dir.join(&decoded_str)
+            allowed_roots
+                .iter()
+                .map(|root| root.join(&decoded_str))
+                .find(|joined| joined.exists())
+                .unwrap_or_else(|| allowed_roots[0].join(&decoded_str))
         }
     };
 
@@ -1040,7 +1292,7 @@ fn handle_media_request(
         return;
     }
 
-    let safe_path = match canonicalize_within_dir(&candidate, &streamvault_dir) {
+    let safe_path = match canonicalize_within_any_dir(&candidate, &allowed_roots) {
         Ok(p) => p,
         Err(_) => {
             let mut res = TinyResponse::from_string("Forbidden").with_status_code(StatusCode(403));
@@ -1203,7 +1455,8 @@ pub fn run() {
                 .map_err(|e| format!("Could not create StreamVault dir: {}", e))?;
 
             let db_path = app_data.join("downloads.db");
-            let app_state = AppState::new(db_path)
+            let initial_folders = load_library_folders(&app_data);
+            let app_state = AppState::new(db_path, initial_folders)
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
             let proxy_token = app_state.proxy_token.clone();
             app.manage(app_state);
@@ -1264,6 +1517,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_in_external_player,
             browse_custom_player,
+            browse_library_folder,
+            get_library_folders,
+            add_library_folder,
+            remove_library_folder,
             delete_media_file,
             delete_file_by_path,
             db_save_download,
@@ -1393,5 +1650,53 @@ mod tests {
             strip_windows_verbatim_prefix(Path::new("/home/user/StreamVault/film.mp4")),
             "/home/user/StreamVault/film.mp4"
         );
+    }
+
+    #[test]
+    fn canonicalize_within_any_dir_allows_multiple_roots_and_rejects_outside() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let base = std::env::temp_dir().join(format!("sv_multi_test_{}_{}", std::process::id(), unique));
+        let root_a = base.join("DefaultVault");
+        let root_b = base.join("ExternalMovies");
+        let missing_root = base.join("UnpluggedDrive");
+        let outside = base.join("PrivateDocs");
+
+        std::fs::create_dir_all(&root_a).unwrap();
+        std::fs::create_dir_all(&root_b).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+
+        let file_a = root_a.join("a.mp4");
+        let file_b = root_b.join("b.mp4");
+        let file_out = outside.join("secret.mp4");
+        std::fs::write(&file_a, b"a").unwrap();
+        std::fs::write(&file_b, b"b").unwrap();
+        std::fs::write(&file_out, b"x").unwrap();
+
+        let roots = vec![root_a.clone(), missing_root, root_b.clone()];
+        assert!(canonicalize_within_any_dir(&file_a, &roots).is_ok());
+        assert!(canonicalize_within_any_dir(&file_b, &roots).is_ok());
+        assert!(canonicalize_within_any_dir(&file_out, &roots).is_err());
+        assert!(canonicalize_within_any_dir(&root_b.join("..").join("PrivateDocs").join("secret.mp4"), &roots).is_err());
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn is_filesystem_root_cases() {
+        #[cfg(not(target_os = "windows"))]
+        {
+            assert!(is_filesystem_root(Path::new("/")));
+            assert!(!is_filesystem_root(Path::new("/home")));
+            assert!(!is_filesystem_root(Path::new("/home/user/Videos")));
+        }
+        #[cfg(target_os = "windows")]
+        {
+            assert!(is_filesystem_root(Path::new(r"C:\")));
+            assert!(is_filesystem_root(Path::new(r"\\?\C:\")));
+            assert!(!is_filesystem_root(Path::new(r"C:\Users\Jiva\Videos")));
+        }
     }
 }

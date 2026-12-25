@@ -18,6 +18,11 @@ import { buildLocalMediaUrl, ensureProxyConfig } from '@/lib/downloads/manager';
 import { isTauri, openExternalPlayer as launchExternalPlayer } from '@/lib/platform';
 import { useToast } from '@/hooks/use-toast';
 
+interface ExternalSubtitleTrack {
+    label: string;
+    src: string;
+}
+
 interface VideoPlayerProps {
     mediaId: number;
     offlineSrc: string;
@@ -25,6 +30,8 @@ interface VideoPlayerProps {
     containerRef: React.RefObject<HTMLDivElement>;
     filePath?: string;
     nextEpisodeKey?: string;
+    isRemoteStream?: boolean;
+    externalSubtitles?: ExternalSubtitleTrack[];
 }
 
 const formatTime = (time: number) => {
@@ -50,6 +57,8 @@ export default function VideoPlayer({
     containerRef,
     filePath,
     nextEpisodeKey,
+    isRemoteStream = false,
+    externalSubtitles = [],
 }: VideoPlayerProps) {
     const navigate = useNavigate();
     const { toast } = useToast();
@@ -109,7 +118,7 @@ export default function VideoPlayer({
     }, []);
 
     const openExternalPlayer = async (playerType: PreferredExternalPlayer, customPath?: string) => {
-        if (!isTauri) return;
+        if (!isTauri || isRemoteStream) return;
         try {
             await launchExternalPlayer(mediaId, filePath || null, playerType, customPath);
             toast({
@@ -146,7 +155,10 @@ export default function VideoPlayer({
 
     // Subtitle discovery for local files
     useEffect(() => {
-        if (!filePath || !isTauri) return;
+        if (!filePath || !isTauri || isRemoteStream) {
+            setSubtitles([]);
+            return;
+        }
         let cancelled = false;
         const scanSubtitles = async () => {
             try {
@@ -162,7 +174,7 @@ export default function VideoPlayer({
         return () => {
             cancelled = true;
         };
-    }, [filePath]);
+    }, [filePath, isRemoteStream]);
 
     // Auto-resume load
     useEffect(() => {
@@ -474,6 +486,30 @@ export default function VideoPlayer({
     }, [toggleFullscreen]);
 
     if (playbackFailed) {
+        if (isRemoteStream) {
+            return (
+                <div className="flex flex-col items-center justify-center text-center p-8 gap-6 w-full h-full bg-[#0D0D0D]">
+                    <div className="p-4 rounded-full bg-red-500/10 border border-red-500/20">
+                        <ExternalLink className="w-12 h-12 text-[#E50914]" />
+                    </div>
+                    <div>
+                        <h2 className="text-white text-2xl font-black tracking-tight mb-2">
+                            Stream Unavailable
+                        </h2>
+                        <p className="text-[#AEAEB2] text-sm max-w-md mx-auto">
+                            The built-in player could not load this stream. Check your connection or try another title.
+                        </p>
+                    </div>
+                    <Button
+                        onClick={() => navigate('/archive')}
+                        className="bg-[#34C759] hover:bg-[#28a745] text-black font-bold rounded-full px-6"
+                    >
+                        Back to Classics
+                    </Button>
+                </div>
+            );
+        }
+
         return (
             <div className="flex flex-col items-center justify-center text-center p-8 gap-6 w-full h-full bg-[#0D0D0D]">
                 <div className="p-4 rounded-full bg-red-500/10 border border-red-500/20">
@@ -611,6 +647,7 @@ export default function VideoPlayer({
             <video
                 ref={videoRef}
                 src={offlineSrc}
+                crossOrigin={isRemoteStream && externalSubtitles.length > 0 ? "anonymous" : undefined}
                 className="w-full h-full"
                 onClick={togglePlay}
                 onDoubleClick={toggleFullscreen}
@@ -623,14 +660,23 @@ export default function VideoPlayer({
                 onEnded={handleVideoEnd}
                 onError={() => setPlaybackFailed(true)}
             >
-                {subtitles.map((sub) => (
-                    <track
-                        key={sub}
-                        kind="subtitles"
-                        src={buildLocalMediaUrl(sub)}
-                        label={fileBasename(sub)}
-                    />
-                ))}
+                {isRemoteStream
+                    ? externalSubtitles.map((sub) => (
+                        <track
+                            key={sub.src}
+                            kind="subtitles"
+                            src={sub.src}
+                            label={sub.label}
+                        />
+                    ))
+                    : subtitles.map((sub) => (
+                        <track
+                            key={sub}
+                            kind="subtitles"
+                            src={buildLocalMediaUrl(sub)}
+                            label={fileBasename(sub)}
+                        />
+                    ))}
             </video>
 
             {/* Controls Overlay */}
@@ -749,7 +795,7 @@ export default function VideoPlayer({
                                 {playbackRate}x
                             </button>
 
-                            {isTauri && (
+                            {isTauri && !isRemoteStream && (
                                 <button
                                     onClick={() => {
                                         if (preferredExternalPlayer !== 'custom' || customPlayerPath) {

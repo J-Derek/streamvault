@@ -5,7 +5,7 @@ import { scanAndSyncLibrary } from "@/lib/downloads/manager";
 import MovieCard from "@/components/MovieCard";
 import {
     HardDrive, Trash2, ChevronLeft, ChevronDown, ChevronRight,
-    PlaySquare, Tv, Film, Loader2, LayoutGrid, List, Play, RefreshCw
+    PlaySquare, Tv, Film, Loader2, LayoutGrid, List, Play, RefreshCw, FolderPlus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link, useNavigate } from "react-router-dom";
@@ -440,6 +440,7 @@ const DownloadsPage = () => {
     const { toast } = useToast();
     const { offlineLibrary, episodeLibrary, deleteOfflineItem } = useDownloadStore();
     const [scanning, setScanning] = useState(false);
+    const [addingFolder, setAddingFolder] = useState(false);
     const [view, setView] = useState<"grid" | "list">("grid");
     const [activeTab, setActiveTab] = useState<"all" | "movies" | "tv">("all");
 
@@ -453,6 +454,23 @@ const DownloadsPage = () => {
             toast({ title: "Scan failed", description: String(err), variant: "destructive" });
         } finally {
             setScanning(false);
+        }
+    };
+
+    const handleAddFolder = async () => {
+        if (!isTauri) return;
+        setAddingFolder(true);
+        try {
+            const { invoke } = await import("@tauri-apps/api/core");
+            const picked = await invoke<string | null>("browse_library_folder");
+            if (!picked) return;
+            await invoke<string[]>("add_library_folder", { folderPath: picked });
+            await scanAndSyncLibrary();
+            toast({ title: "Library folder added", description: `${picked} has been scanned.` });
+        } catch (err) {
+            toast({ title: "Could not add folder", description: String(err), variant: "destructive" });
+        } finally {
+            setAddingFolder(false);
         }
     };
 
@@ -539,20 +557,36 @@ const DownloadsPage = () => {
                     </div>
 
                     {isTauri && (
-                        <Button
-                            onClick={handleScan}
-                            disabled={scanning}
-                            size="sm"
-                            variant="outline"
-                            className="h-9 px-4 gap-2 text-xs uppercase font-bold tracking-widest bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5 self-start md:self-auto"
-                        >
-                            {scanning ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                                <RefreshCw className="w-3.5 h-3.5" />
-                            )}
-                            {scanning ? "Scanning..." : "Scan Library"}
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                            <Button
+                                onClick={handleAddFolder}
+                                disabled={addingFolder || scanning}
+                                size="sm"
+                                variant="outline"
+                                className="h-9 px-4 gap-2 text-xs uppercase font-bold tracking-widest bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5"
+                            >
+                                {addingFolder ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <FolderPlus className="w-3.5 h-3.5" />
+                                )}
+                                Add Folder
+                            </Button>
+                            <Button
+                                onClick={handleScan}
+                                disabled={scanning || addingFolder}
+                                size="sm"
+                                variant="outline"
+                                className="h-9 px-4 gap-2 text-xs uppercase font-bold tracking-widest bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5"
+                            >
+                                {scanning ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <RefreshCw className="w-3.5 h-3.5" />
+                                )}
+                                {scanning ? "Scanning..." : "Scan Library"}
+                            </Button>
+                        </div>
                     )}
                 </div>
 
@@ -564,7 +598,7 @@ const DownloadsPage = () => {
                         </div>
                         <h2 className="text-xl font-bold mb-2 text-white">Your Library Is Empty</h2>
                         <p className="text-[#AEAEB2] text-sm max-w-sm mb-8 leading-relaxed">
-                            Add movies or TV episodes you own to your Downloads/StreamVault folder, then click Scan Library to play them offline.
+                            Add movies or TV episodes you own to your Downloads/StreamVault folder (or pick extra folders with Add Folder), then click Scan Library to play them offline.
                         </p>
                         <div className="flex flex-wrap justify-center gap-3">
                             {isTauri && (
@@ -576,6 +610,9 @@ const DownloadsPage = () => {
                                     {scanning ? "Scanning..." : "Scan Library"}
                                 </Button>
                             )}
+                            <Button asChild variant="outline" className="border-[#34C759]/40 text-[#34C759] hover:bg-[#34C759]/10 px-6 h-11 rounded-md text-sm font-semibold">
+                                <Link to="/archive">Browse Free Classics</Link>
+                            </Button>
                             <Button asChild variant="outline" className="border-[#3A3A3C] text-white hover:bg-white/5 px-6 h-11 rounded-md text-sm font-semibold">
                                 <Link to="/">Explore Titles</Link>
                             </Button>

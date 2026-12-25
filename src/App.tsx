@@ -23,6 +23,7 @@ const Player = lazy(() => import("./pages/Player.tsx"));
 const Downloads = lazy(() => import("./pages/Downloads.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
 const Onboarding = lazy(() => import("./pages/Onboarding.tsx"));
+const PublicDomain = lazy(() => import("./pages/PublicDomain.tsx"));
 
 const queryClient = new QueryClient();
 
@@ -170,6 +171,7 @@ const App = () => {
                   <Route path="/" element={<Index />} />
                   <Route path="/browse" element={<Browse />} />
                   <Route path="/discover" element={<Discover />} />
+                  <Route path="/archive" element={<PublicDomain />} />
                   <Route path="/search" element={<Search />} />
                   <Route path="/title/:id" element={<TitleDetail />} />
                   <Route path="/watchlist" element={<Watchlist />} />

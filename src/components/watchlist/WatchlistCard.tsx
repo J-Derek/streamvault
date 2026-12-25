@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { Play, ChevronDown, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Play, ChevronDown, X, HardDrive } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -8,9 +9,11 @@ import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { posterUrl } from "@/lib/tmdb";
+import { getWatchProviders, posterUrl, profileUrl } from "@/lib/tmdb";
+import type { TMDBProvider } from "@/lib/tmdb-types";
 import { useWatchlist, type WatchStatus } from "@/store/watchlist";
 import { useDownloadStore } from "@/store/downloads";
+import { useSettingsStore } from "@/store/settings";
 
 const STATUS_LABELS: Record<WatchStatus, string> = {
     want: "Want to Watch",
@@ -27,9 +30,49 @@ interface WatchlistCardProps {
 
 const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => {
     const { getItem, removeItem, updateStatus } = useWatchlist();
-    const isOwned = useDownloadStore((s) => !!s.offlineLibrary[id]);
+    const watchRegion = useSettingsStore((s) => s.watchRegion);
+    const isMovieOwned = useDownloadStore((s) => !!s.offlineLibrary[id]);
+    const firstEpisodeKey = useDownloadStore((s) =>
+        Object.keys(s.episodeLibrary).find((k) => k.startsWith(`${id}:s`)) ?? null
+    );
+    const isOwned = isMovieOwned || Boolean(firstEpisodeKey);
     const item = getItem(id);
+
+    const { data: providers } = useQuery({
+        queryKey: ["watchProviders", id, item?.mediaType ?? "movie", watchRegion],
+        queryFn: () => getWatchProviders(id, item?.mediaType ?? "movie", watchRegion),
+        enabled: !!item && !!import.meta.env.VITE_TMDB_READ_TOKEN,
+        staleTime: 1000 * 60 * 60,
+        retry: 0,
+    });
+
     if (!item) return null;
+
+    const uniqueProviders: TMDBProvider[] = [];
+    const seenProviderIds = new Set<number>();
+    for (const p of [
+        ...(providers?.flatrate ?? []),
+        ...(providers?.rent ?? []),
+        ...(providers?.buy ?? []),
+    ]) {
+        if (!seenProviderIds.has(p.provider_id)) {
+            seenProviderIds.add(p.provider_id);
+            uniqueProviders.push(p);
+            if (uniqueProviders.length >= 4) break;
+        }
+    }
+
+    let playHref = `/title/${item.id}?type=${item.mediaType}`;
+    if (isOwned) {
+        if (item.mediaType === "tv" && firstEpisodeKey) {
+            const match = firstEpisodeKey.match(/:s(\d+)e(\d+)$/);
+            const s = match ? match[1] : "1";
+            const e = match ? match[2] : "1";
+            playHref = `/watch/${item.id}?type=tv&offline=true&s=${s}&e=${e}`;
+        } else {
+            playHref = `/watch/${item.id}?type=${item.mediaType}&offline=true`;
+        }
+    }
 
     return (
         <div className={`flex gap-4 p-4 rounded-xl border transition-all ${checked ? "bg-[#1C1C1E] border-[#E50914]/40" : "bg-[#1C1C1E] border-[#3A3A3C] hover:border-[#636366]"
@@ -58,6 +101,12 @@ const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => 
                     {item.year && <span className="text-[#AEAEB2] text-sm">({item.year})</span>}
                 </div>
                 <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    {isOwned && (
+                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[#34C759]/15 text-[#34C759] border border-[#34C759]/30 font-semibold">
+                            <HardDrive className="w-2.5 h-2.5" />
+                            In Library
+                        </span>
+                    )}
                     {item.genres.slice(0, 2).map((g) => (
                         <span key={g} className="text-[10px] px-2 py-0.5 rounded-full bg-[#2C2C2E] text-[#AEAEB2] border border-[#3A3A3C]">{g}</span>
                     ))}
@@ -67,6 +116,20 @@ const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => 
                         </span>
                     )}
                 </div>
+                {uniqueProviders.length > 0 && (
+                    <div className="flex items-center gap-1.5 mt-2">
+                        {uniqueProviders.map((p) => (
+                            <img
+                                key={p.provider_id}
+                                src={profileUrl(p.logo_path, "w92")}
+                                alt={p.provider_name}
+                                title={`${p.provider_name}${providers?.matchedRegion ? ` (${providers.matchedRegion})` : ""}`}
+                                className="w-5 h-5 rounded object-cover border border-[#3A3A3C]"
+                                loading="lazy"
+                            />
+                        ))}
+                    </div>
+                )}
                 {item.status === "watching" && item.progress && (
                     <p className="text-[#00B4D8] text-xs mt-1">{item.progress}</p>
                 )}
@@ -74,7 +137,7 @@ const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => 
 
             {/* Actions */}
             <div className="flex items-center gap-2 shrink-0">
-                <Link to={isOwned ? `/watch/${item.id}?type=${item.mediaType}&offline=true` : `/title/${item.id}?type=${item.mediaType}`}>
+                <Link to={playHref}>
                     <Button size="sm" className="gap-1 bg-[#E50914] hover:bg-[#B00610] text-white h-8 text-xs">
                         <Play className="w-3 h-3 fill-current" /> {isOwned ? "Play" : "View"}
                     </Button>

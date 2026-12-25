@@ -1,14 +1,18 @@
-import { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ChevronDown, X, ChevronLeft, Bookmark } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { ChevronDown, X, ChevronLeft, Bookmark, Upload, Download, Loader2 } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import WatchlistCard from "@/components/watchlist/WatchlistCard";
 import { useWatchlist, type WatchStatus } from "@/store/watchlist";
+import { exportWatchlistToPickdJson, parsePickdWatchlist } from "@/lib/pickd";
+import { getMovieDetails, getTVDetails } from "@/lib/tmdb";
+import { mapTMDBStatus } from "@/lib/tmdb-types";
+import { useToast } from "@/hooks/use-toast";
 
 type SortOption = "date" | "rating" | "alpha" | "leaving";
 
@@ -27,10 +31,18 @@ const EMPTY_MESSAGES: Record<WatchStatus, { text: string; sub: string }> = {
 };
 
 const WatchlistPage = () => {
-    const { items, updateStatus, removeItem } = useWatchlist();
+    const { items, addItem, updateStatus, removeItem } = useWatchlist();
+    const { toast } = useToast();
+    const navigate = useNavigate();
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
     const [sort, setSort] = useState<SortOption>("date");
     const [checked, setChecked] = useState<Set<number>>(new Set());
-    const [bulkTarget, setBulkTarget] = useState<WatchStatus>("want");
+
+    const [importOpen, setImportOpen] = useState(false);
+    const [importText, setImportText] = useState("");
+    const [importing, setImporting] = useState(false);
+    const [importError, setImportError] = useState<string | null>(null);
 
     const toggleCheck = (id: number) => {
         setChecked(prev => {
@@ -49,12 +61,11 @@ const WatchlistPage = () => {
         ];
         if (sort === "rating") list = [...list].sort((a, b) => b.rating - a.rating);
         if (sort === "alpha") list = [...list].sort((a, b) => a.title.localeCompare(b.title));
-        // "leaving" sort — leaving items already floated to top
         return list;
     };
 
-    const bulkMoveSelected = () => {
-        checked.forEach(id => updateStatus(id, bulkTarget));
+    const bulkMoveSelected = (target: WatchStatus) => {
+        checked.forEach(id => updateStatus(id, target));
         setChecked(new Set());
     };
 
@@ -63,7 +74,120 @@ const WatchlistPage = () => {
         setChecked(new Set());
     };
 
-    const navigate = useNavigate();
+    const handleExportJson = () => {
+        const json = exportWatchlistToPickdJson(items);
+        const blob = new Blob([json], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "streamvault-watchlist.json";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        toast({
+            title: "Watchlist exported",
+            description: `Saved ${items.length} title${items.length !== 1 ? "s" : ""} to streamvault-watchlist.json.`,
+        });
+    };
+
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const content = await file.text();
+            setImportText(content);
+            setImportError(null);
+        } catch {
+            setImportError("Could not read that file.");
+        } finally {
+            e.target.value = "";
+        }
+    };
+
+    const handleImportSubmit = async () => {
+        setImportError(null);
+        let parsed;
+        try {
+            parsed = parsePickdWatchlist(importText);
+        } catch (err) {
+            setImportError(err instanceof Error ? err.message : String(err));
+            return;
+        }
+
+        if (parsed.entries.length === 0) {
+            setImportError("No valid titles with TMDB IDs were found in that JSON.");
+            return;
+        }
+
+        setImporting(true);
+        const hasToken = !!import.meta.env.VITE_TMDB_READ_TOKEN;
+        let importedCount = 0;
+        let skippedExisting = 0;
+
+        try {
+            const existingIds = new Set(useWatchlist.getState().items.map((i) => i.id));
+            for (const entry of parsed.entries) {
+                if (existingIds.has(entry.tmdbId)) {
+                    skippedExisting += 1;
+                    continue;
+                }
+
+                let title = entry.title;
+                let posterPath = entry.posterPath ?? null;
+                let rating = entry.rating ?? 0;
+                let year = entry.year ?? "";
+                let genres = entry.genres ?? [];
+                let contentStatus = null as ReturnType<typeof mapTMDBStatus>;
+
+                if (hasToken && (!title || !posterPath)) {
+                    try {
+                        const details = entry.mediaType === "movie"
+                            ? await getMovieDetails(entry.tmdbId)
+                            : await getTVDetails(entry.tmdbId);
+                        const d = details as any;
+                        title = title || (entry.mediaType === "movie" ? d.title : d.name);
+                        posterPath = posterPath ?? d.poster_path ?? null;
+                        rating = rating || (d.vote_average ?? 0);
+                        year = year || ((entry.mediaType === "movie" ? d.release_date : d.first_air_date) ?? "").slice(0, 4);
+                        if (genres.length === 0 && Array.isArray(d.genres)) {
+                            genres = d.genres.map((g: any) => g.name).filter(Boolean);
+                        }
+                        contentStatus = mapTMDBStatus(d.status);
+                    } catch {
+                        // Fall back to imported fields if TMDB lookup fails
+                    }
+                }
+
+                addItem({
+                    id: entry.tmdbId,
+                    mediaType: entry.mediaType,
+                    title: title || `TMDB #${entry.tmdbId}`,
+                    posterPath,
+                    rating,
+                    year,
+                    genres,
+                    contentStatus,
+                });
+
+                if (entry.status !== "want") {
+                    updateStatus(entry.tmdbId, entry.status);
+                }
+                existingIds.add(entry.tmdbId);
+                importedCount += 1;
+            }
+
+            const totalSkipped = parsed.skippedCount + skippedExisting;
+            toast({
+                title: "Pickd import complete",
+                description: `Added ${importedCount} title${importedCount !== 1 ? "s" : ""}${totalSkipped > 0 ? `, skipped ${totalSkipped}` : ""}.`,
+            });
+            setImportOpen(false);
+            setImportText("");
+        } finally {
+            setImporting(false);
+        }
+    };
 
     return (
         <div className="min-h-screen bg-[#0D0D0D]">
@@ -78,9 +202,34 @@ const WatchlistPage = () => {
                 </button>
 
                 {/* Header */}
-                <div className="mb-8">
-                    <h1 className="text-white text-[28px] font-bold">My Watchlist</h1>
-                    <p className="text-[#AEAEB2] mt-1">{items.length} title{items.length !== 1 ? "s" : ""}</p>
+                <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div>
+                        <h1 className="text-white text-[28px] font-bold">My Watchlist</h1>
+                        <p className="text-[#AEAEB2] mt-1">{items.length} title{items.length !== 1 ? "s" : ""}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                                setImportError(null);
+                                setImportOpen(true);
+                            }}
+                            className="h-9 gap-2 bg-[#1C1C1E] border-[#3A3A3C] text-white hover:bg-[#2C2C2E] text-xs font-semibold"
+                        >
+                            <Upload className="w-3.5 h-3.5" />
+                            Import from Pickd
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={handleExportJson}
+                            className="h-9 gap-2 bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5 text-xs font-semibold"
+                        >
+                            <Download className="w-3.5 h-3.5" />
+                            Export JSON
+                        </Button>
+                    </div>
                 </div>
 
                 {items.length === 0 ? (
@@ -90,11 +239,24 @@ const WatchlistPage = () => {
                         </div>
                         <h2 className="text-xl font-bold mb-2 text-white">Your Watchlist is Empty</h2>
                         <p className="text-[#AEAEB2] text-sm max-w-sm mb-8 leading-relaxed">
-                            Keep track of movies and TV shows you want to watch, are currently watching, or have already completed.
+                            Keep track of movies and TV shows you want to watch, import a Pickd JSON watchlist, or discover something new.
                         </p>
-                        <Button asChild className="bg-[#E50914] hover:bg-[#B00610] text-white px-8 h-11 rounded-md text-sm font-semibold transition-all shadow-[0_4px_14px_rgba(229,9,20,0.4)] hover:shadow-[0_6px_20px_rgba(229,9,20,0.6)]">
-                            <Link to="/browse">Discover Media</Link>
-                        </Button>
+                        <div className="flex flex-wrap justify-center gap-3">
+                            <Button asChild className="bg-[#E50914] hover:bg-[#B00610] text-white px-8 h-11 rounded-md text-sm font-semibold transition-all shadow-[0_4px_14px_rgba(229,9,20,0.4)] hover:shadow-[0_6px_20px_rgba(229,9,20,0.6)]">
+                                <Link to="/browse">Discover Media</Link>
+                            </Button>
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setImportError(null);
+                                    setImportOpen(true);
+                                }}
+                                className="border-[#3A3A3C] text-white hover:bg-white/5 px-6 h-11 rounded-md text-sm font-semibold gap-2"
+                            >
+                                <Upload className="w-4 h-4" />
+                                Import from Pickd
+                            </Button>
+                        </div>
                     </div>
                 ) : (
                     <Tabs defaultValue="want">
@@ -159,6 +321,78 @@ const WatchlistPage = () => {
                 )}
             </div>
 
+            {/* Import from Pickd Dialog */}
+            <Dialog open={importOpen} onOpenChange={setImportOpen}>
+                <DialogContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>Import from Pickd</DialogTitle>
+                        <DialogDescription className="text-[#AEAEB2]">
+                            Upload a `.json` watchlist export or paste JSON below. StreamVault accepts arrays or objects with `watchlist`, `items`, `movies`, or `titles`.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-4">
+                        <div className="flex items-center justify-between gap-2">
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept=".json,application/json"
+                                onChange={handleFileUpload}
+                                className="hidden"
+                            />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="gap-2 bg-[#2C2C2E] border-[#3A3A3C] text-white hover:bg-[#3A3A3C]"
+                            >
+                                <Upload className="w-3.5 h-3.5" />
+                                Choose JSON File
+                            </Button>
+                            <span className="text-[11px] text-[#636366]">
+                                Accepts `tmdbId` / `tmdb_id` / `id`
+                            </span>
+                        </div>
+
+                        <textarea
+                            value={importText}
+                            onChange={(e) => {
+                                setImportText(e.target.value);
+                                setImportError(null);
+                            }}
+                            rows={7}
+                            placeholder={`{\n  "watchlist": [\n    { "tmdbId": 550, "mediaType": "movie", "title": "Fight Club", "status": "want" }\n  ]\n}`}
+                            className="w-full rounded-lg bg-[#0D0D0D] border border-[#3A3A3C] p-3 text-xs font-mono text-white placeholder:text-[#636366] focus:outline-none focus:border-[#E50914]"
+                        />
+
+                        {importError && (
+                            <p className="text-xs text-[#FF453A]">{importError}</p>
+                        )}
+
+                        <div className="flex justify-end gap-2">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => setImportOpen(false)}
+                                className="text-[#AEAEB2] hover:text-white"
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                onClick={handleImportSubmit}
+                                disabled={importing || !importText.trim()}
+                                className="bg-[#E50914] hover:bg-[#B00610] text-white gap-2"
+                            >
+                                {importing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                {importing ? "Importing..." : "Import Titles"}
+                            </Button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
             {/* Bulk action bar */}
             {checked.size > 0 && (
                 <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#1C1C1E] border-t border-[#3A3A3C] px-4 py-3 flex items-center justify-between">
@@ -172,7 +406,7 @@ const WatchlistPage = () => {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white">
                                 {STATUS_TABS.map(({ value, label }) => (
-                                    <DropdownMenuItem key={value} onClick={() => { setBulkTarget(value); bulkMoveSelected(); }} className="hover:bg-[#2C2C2E] cursor-pointer">
+                                    <DropdownMenuItem key={value} onClick={() => bulkMoveSelected(value)} className="hover:bg-[#2C2C2E] cursor-pointer">
                                         {label}
                                     </DropdownMenuItem>
                                 ))}

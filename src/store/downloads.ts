@@ -33,7 +33,7 @@ interface DownloadState {
     completeDownload: (taskKey: string, pathOrBlob: string, size: number, directMedia?: StreamVaultMedia) => Promise<void>;
     completeEpisodeDownload: (episodeKey: string, taskKey: string, pathOrBlob: string, size: number) => Promise<void>;
     removeEpisodeDownload: (episodeKey: string) => Promise<void>;
-    deleteOfflineItem: (id: number) => Promise<void>;
+    deleteOfflineItem: (id: number, deleteFromDisk?: boolean) => Promise<void>;
     clearTasks: () => Promise<void>;
     syncWithDisk: () => Promise<void>;
 }
@@ -264,11 +264,11 @@ export const useDownloadStore = create<DownloadState>()(
                 });
             },
 
-            deleteOfflineItem: async (id) => {
+            deleteOfflineItem: async (id, deleteFromDisk = true) => {
                 const task = get().offlineLibrary[id];
                 if (!task) return;
 
-                if (isTauri) {
+                if (isTauri && deleteFromDisk) {
                     try {
                         const { invoke } = await import('@tauri-apps/api/core');
                         await invoke('delete_media_file', { id });

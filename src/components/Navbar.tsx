@@ -9,6 +9,7 @@ const navLinks = [
   { label: "Home", href: "/" },
   { label: "Browse", href: "/browse" },
   { label: "Discover", href: "/discover" },
+  { label: "Classics", href: "/archive" },
   { label: "Watchlist", href: "/watchlist" },
   ...(isTauri ? [{ label: "Library", href: "/downloads" }] : []),
   { label: "Preview", href: "/preview" },
