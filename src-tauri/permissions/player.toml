@@ -2,28 +2,17 @@
 identifier = "player-commands"
 description = "Allows custom player commands"
 commands.allow = [
-    "download_media",
-    "download_torrent",
     "open_in_external_player",
-    "start_p2p_download",
-    "stop_p2p_download",
-    "get_p2p_status",
-    "get_p2p_global_stats",
-    "spawn_p2p_engine",
-    "kill_p2p_engine",
-    "finalize_p2p_download",
+    "browse_custom_player",
     "delete_media_file",
-    "resolve_p2p_file",
-    "resolve_p2p_file_by_hash",
+    "delete_file_by_path",
     "scan_local_library",
     "db_save_download",
     "db_get_download",
     "db_list_downloads",
     "db_remove_download",
-    "sync_download_path",
-    "stop_torrent_engine",
     "get_playable_url",
-    "remux_to_mp4",
     "find_subtitle_files",
-    "get_proxy_port"
+    "get_proxy_port",
+    "get_proxy_config"
 ]

@@ -1,19 +1,17 @@
 import { useState, useMemo, useEffect } from "react";
 import Navbar from "@/components/Navbar";
 import { useDownloadStore, type DownloadTask } from "@/store/downloads";
-import { getOfflineStreamUrl, scanAndSyncLibrary } from "@/lib/downloads/manager";
+import { scanAndSyncLibrary } from "@/lib/downloads/manager";
 import MovieCard from "@/components/MovieCard";
 import {
-    Download, HardDrive, Trash2, ChevronLeft, ChevronDown, ChevronRight,
-    PlaySquare, Users, Wifi, WifiOff, Activity, X, Tv, Film, Check, Clock,
-    Power, Loader2, LayoutGrid, List, Play
+    HardDrive, Trash2, ChevronLeft, ChevronDown, ChevronRight,
+    PlaySquare, Tv, Film, Loader2, LayoutGrid, List, Play, RefreshCw
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link, useNavigate } from "react-router-dom";
-import { DownloadDetailDialog } from "@/components/DownloadDetailDialog";
 import { useToast } from "@/hooks/use-toast";
-import { useSettingsStore } from "@/store/settings";
-
+import { isTauri, openExternalPlayer } from "@/lib/platform";
+import { getTVSeasonDetails } from "@/lib/tmdb";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -26,171 +24,17 @@ import {
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-// Platform detection — safe for both Tauri and web
-const isTauri =
-    typeof window !== "undefined" &&
-    ("__TAURI_INTERNALS__" in window || "__TAURI__" in window || "isTauri" in window);
-
-const openInExternalPlayer = async (id: number, downloadTask?: DownloadTask, toast?: any) => {
-    if (!isTauri) return;
+const launchExternal = async (id: number, task: DownloadTask | undefined, toast: ReturnType<typeof useToast>["toast"]) => {
     try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        // Resolve the file path from the download task if possible
-        let filePath: string | null = null;
-        if (downloadTask?.filePath && downloadTask.filePath !== 'p2p-engine') {
-            filePath = downloadTask.filePath;
-        }
-        
-        const { preferredExternalPlayer, customPlayerPath } = useSettingsStore.getState();
-        let pathArg: string | null = null;
-        if (preferredExternalPlayer === 'vlc') {
-            pathArg = 'vlc';
-        } else if (preferredExternalPlayer === 'mpv') {
-            pathArg = 'mpv';
-        } else if (preferredExternalPlayer === 'custom') {
-            pathArg = customPlayerPath || null;
-        }
-
-        await invoke("open_in_external_player", { id, filePath, playerPath: pathArg });
+        await openExternalPlayer(id, task?.filePath ?? null);
     } catch (e) {
         console.error("Failed to open external player:", e);
-        if (toast) {
-            toast({
-                title: "Failed to open player",
-                description: String(e),
-                variant: "destructive",
-            });
-        }
+        toast({
+            title: "Failed to open player",
+            description: String(e),
+            variant: "destructive",
+        });
     }
-};
-
-// ─── Engine Status Pill ────────────────────────────────────────────────────
-const EngineStatusPill = ({
-    ready,
-    liveGlobalPeers,
-}: {
-    ready: boolean;
-    liveGlobalPeers?: number;
-}) => (
-    <div
-        className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border transition-colors ${ready
-            ? "bg-[#34C759]/10 border-[#34C759]/20 text-[#34C759]"
-            : "bg-[#E50914]/10 border-[#E50914]/20 text-[#E50914]"
-            }`}
-    >
-        {ready ? (
-            <><Wifi className="w-3 h-3" /><span>Engine Online{liveGlobalPeers !== undefined ? ` · ${liveGlobalPeers} Peers` : ""}</span></>
-        ) : (
-            <><WifiOff className="w-3 h-3" /><span>Engine Offline</span></>
-        )}
-    </div>
-);
-
-// ─── Active Task Card ─────────────────────────────────────────────────────
-const ActiveTaskCard = ({
-    taskKey,
-    onOpen,
-    onCancel,
-}: {
-    taskKey: string;
-    onOpen: () => void;
-    onCancel: () => void;
-}) => {
-    const task = useDownloadStore((s) => s.tasks[taskKey]);
-    if (!task?.media) return null;
-
-    const isQueued = task.status === "queued";
-    const isError = task.status === "error";
-    const isStuck = !isQueued && task.progress === 0 && task.status === "downloading";
-    const isTorrent = !!task.infoHash;
-    const pct = Math.round(task.progress ?? 0);
-
-    // Determine card status color and text
-    const statusColor = isError
-        ? "text-[#E50914]"
-        : isQueued
-            ? "text-[#AEAEB2]"
-            : isStuck
-                ? "text-[#FF9F0A]"
-                : "text-[#00B4D8]";
-
-    const progressBg = isError
-        ? "bg-[#E50914]"
-        : isQueued
-            ? "bg-[#3A3A3C]"
-            : isStuck
-                ? "bg-[#FF9F0A]"
-                : "bg-gradient-to-r from-[#00B4D8] to-[#BF5AF2]";
-
-    const stuckText = isTorrent ? "Connecting to Peers..." : "Initializing...";
-    const statusText = isError
-        ? (task.error ?? "Download Failed")
-        : isQueued
-            ? "Waiting in Queue..."
-            : isStuck
-                ? stuckText
-                : `${pct}% • ${task.speed ?? "Initializing"}`;
-
-    return (
-        <div className="group relative animate-in fade-in zoom-in-95 duration-300">
-            <MovieCard
-                media={task.media}
-                onClick={onOpen}
-                subtitle={statusText}
-            />
-
-            {/* Cancel button */}
-            <button
-                onClick={(e) => { e.stopPropagation(); onCancel(); }}
-                className="absolute top-2 right-2 p-1.5 bg-black/60 backdrop-blur-md rounded-lg text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#E50914] z-10"
-                aria-label="Cancel download"
-            >
-                <X className="w-3 h-3" />
-            </button>
-
-            <div className="mt-2 space-y-1.5 px-1">
-                {isError ? (
-                    <span className={`text-[10px] font-bold ${statusColor} uppercase leading-tight block truncate`}>
-                        {task.error ?? "Download failed — try again"}
-                    </span>
-                ) : isQueued ? (
-                    <>
-                        <div className={`flex justify-between items-center text-[10px] font-black ${statusColor} uppercase tracking-wider`}>
-                            <span className="truncate mr-2 flex items-center gap-1 text-[#AEAEB2]">
-                                <Clock className="w-3 h-3 text-[#AEAEB2]" /> Waiting...
-                            </span>
-                            <span>0%</span>
-                        </div>
-                        <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden border border-white/5">
-                            <div
-                                className={`h-full ${progressBg} transition-all duration-500`}
-                                style={{ width: `0%` }}
-                            />
-                        </div>
-                    </>
-                ) : (
-                    <>
-                        <div className={`flex justify-between text-[10px] font-black ${statusColor} uppercase tracking-wider`}>
-                            <span className="truncate mr-2">{isStuck ? stuckText : (task.speed ?? "Starting...")}</span>
-                            <span>{pct}%</span>
-                        </div>
-                        <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden border border-white/5">
-                            <div
-                                className={`h-full ${progressBg} transition-all duration-500`}
-                                style={{ width: `${pct}%` }}
-                            />
-                        </div>
-                        {task.peers !== undefined && (
-                            <div className={`flex items-center gap-1 text-[9px] font-bold ${isStuck ? 'text-[#FF9F0A]/70' : 'text-white/30'} uppercase`}>
-                                <Users className="w-2.5 h-2.5" />
-                                {task.peers} peers
-                            </div>
-                        )}
-                    </>
-                )}
-            </div>
-        </div>
-    );
 };
 
 // ─── Offline Library Card ─────────────────────────────────────────────────
@@ -214,13 +58,10 @@ const OfflineCard = ({
         <div className="group relative animate-in fade-in zoom-in-95 duration-300">
             <MovieCard
                 media={task.media}
-                onClick={() => {
-                    navigate(`/watch/${task.media!.id}?offline=true`);
-                }}
-                subtitle={`${sizeMB} MB • ${task.media.year ?? ""}`}
+                onClick={() => navigate(`/watch/${task.media.id}?offline=true`)}
+                subtitle={`${sizeMB} MB${task.media.year ? ` • ${task.media.year}` : ""}`}
             />
 
-            {/* Delete button */}
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
                 <AlertDialogTrigger asChild>
                     <button
@@ -229,7 +70,7 @@ const OfflineCard = ({
                             setIsDeleteDialogOpen(true);
                         }}
                         className="absolute top-2 right-2 p-1.5 bg-black/60 backdrop-blur-md rounded-lg text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#E50914] z-10"
-                        aria-label="Delete download"
+                        aria-label="Delete from library"
                     >
                         <Trash2 className="w-3 h-3" />
                     </button>
@@ -238,7 +79,7 @@ const OfflineCard = ({
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete from Library?</AlertDialogTitle>
                         <AlertDialogDescription className="text-[#AEAEB2]">
-                            Are you sure you want to permanently delete "{task.media.title}"? This action will remove the downloaded file from your device and cannot be undone.
+                            Are you sure you want to permanently delete "{task.media.title}"? This removes the local file from your device and cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -264,17 +105,20 @@ const OfflineCard = ({
 
             <div className="mt-2 flex items-center justify-between px-1">
                 <span className="text-[10px] font-bold text-[#34C759] uppercase flex items-center gap-1.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-[#34C759] animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#34C759]" />
                     Ready
                 </span>
                 {isTauri && (
                     <button
-                        onClick={(e) => { e.stopPropagation(); openInExternalPlayer(task.media.id, task, toast); }}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            launchExternal(task.media.id, task, toast);
+                        }}
                         className="text-[10px] font-bold text-[#AEAEB2] hover:text-[#E50914] uppercase flex items-center gap-1 transition-colors"
-                        title="Play in VLC"
+                        title="Open in external player"
                     >
                         <PlaySquare className="w-3 h-3" />
-                        VLC
+                        External
                     </button>
                 )}
             </div>
@@ -287,51 +131,33 @@ interface SeriesGroup {
     showId: number;
     title: string;
     episodes: { episodeKey: string; label: string; task: DownloadTask; sizeMB: string }[];
-    activeTasks: { taskKey: string; label: string; task: DownloadTask }[];
 }
-
-const seasonDetailsCache: Record<string, Record<number, {
-    name: string;
-    still_path: string | null;
-    overview: string;
-}>> = {};
 
 const useSeasonDetails = (showId: number, season: number) => {
     const [details, setDetails] = useState<
-        Record<number, {
-            name: string;
-            still_path: string | null;
-            overview: string;
-        }>
+        Record<number, { name: string; still_path: string | null; overview: string }>
     >({});
 
     useEffect(() => {
-        const cacheKey = `${showId}:${season}`;
-        if (seasonDetailsCache[cacheKey]) {
-            setDetails(seasonDetailsCache[cacheKey]);
-            return;
-        }
-
-        const token = import.meta.env.VITE_TMDB_READ_TOKEN;
-        if (!token) return;
-        fetch(
-            `https://api.themoviedb.org/3/tv/${showId}/season/${season}`,
-            { headers: { Authorization: `Bearer ${token}` } }
-        )
-        .then(r => r.json())
-        .then(data => {
-            const map: Record<number, any> = {};
-            for (const ep of data.episodes || []) {
-                map[ep.episode_number] = {
-                    name: ep.name,
-                    still_path: ep.still_path,
-                    overview: ep.overview,
-                };
-            }
-            seasonDetailsCache[cacheKey] = map;
-            setDetails(map);
-        })
-        .catch(() => {});
+        if (!import.meta.env.VITE_TMDB_READ_TOKEN) return;
+        let cancelled = false;
+        getTVSeasonDetails(showId, season)
+            .then((data) => {
+                if (cancelled) return;
+                const map: Record<number, { name: string; still_path: string | null; overview: string }> = {};
+                for (const ep of data?.episodes || []) {
+                    map[ep.episode_number] = {
+                        name: ep.name,
+                        still_path: ep.still_path,
+                        overview: ep.overview,
+                    };
+                }
+                setDetails(map);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
     }, [showId, season]);
 
     return details;
@@ -341,72 +167,31 @@ const SeasonSection = ({
     showId,
     season,
     episodes,
-    activeTasks,
     removeEpisodeDownload,
-    removeTask,
-    navigate
+    navigate,
 }: {
     showId: number;
     season: number;
-    episodes: SeriesGroup['episodes'];
-    activeTasks: SeriesGroup['activeTasks'];
+    episodes: SeriesGroup["episodes"];
     removeEpisodeDownload: (key: string) => void;
-    removeTask: (key: string) => void;
-    navigate: any;
+    navigate: ReturnType<typeof useNavigate>;
 }) => {
     const details = useSeasonDetails(showId, season);
-    const tasks = useDownloadStore((s) => s.tasks);
 
     const seasonEpisodes = useMemo(() => {
-        const list: Array<{
-            episodeKey?: string;
-            taskKey?: string;
-            episodeNum: number;
-            task: DownloadTask;
-            isCompleted: boolean;
-            sizeText: string;
-            isQueuedSeasonPack?: boolean;
-        }> = [];
-
-        // Add completed
-        for (const ep of episodes) {
-            const match = ep.episodeKey.match(/s(\d+)e(\d+)/);
-            const epNum = match ? parseInt(match[2]) : 1;
-            list.push({
-                episodeKey: ep.episodeKey,
-                episodeNum: epNum,
-                task: ep.task,
-                isCompleted: true,
-                sizeText: `${ep.sizeMB} MB`
-            });
-        }
-
-        // Add active
-        for (const at of activeTasks) {
-            const match = at.taskKey.match(/:s(\d+)e(\d+)/i);
-            const epNum = match ? parseInt(match[2]) : 1;
-            
-            // Check if this queued task shares an infoHash with a task that is currently downloading
-            const isQueuedSeasonPack = at.task.status === 'queued' && 
-                Object.values(tasks).some(t => t.infoHash === at.task.infoHash && t.status === 'downloading');
-
-            list.push({
-                taskKey: at.taskKey,
-                episodeNum: epNum,
-                task: at.task,
-                isCompleted: false,
-                sizeText: isQueuedSeasonPack 
-                    ? 'Queued (Season Pack)' 
-                    : at.task.status === 'queued' 
-                        ? 'Queued' 
-                        : 'Downloading',
-                isQueuedSeasonPack
-            });
-        }
-
-        // Sort by episode number
-        return list.sort((a, b) => a.episodeNum - b.episodeNum);
-    }, [episodes, activeTasks, tasks]);
+        return episodes
+            .map((ep) => {
+                const match = ep.episodeKey.match(/s(\d+)e(\d+)/);
+                const epNum = match ? parseInt(match[2], 10) : 1;
+                return {
+                    episodeKey: ep.episodeKey,
+                    episodeNum: epNum,
+                    task: ep.task,
+                    sizeText: `${ep.sizeMB} MB`,
+                };
+            })
+            .sort((a, b) => a.episodeNum - b.episodeNum);
+    }, [episodes]);
 
     if (seasonEpisodes.length === 0) return null;
 
@@ -420,51 +205,19 @@ const SeasonSection = ({
                     const epDetails = details[ep.episodeNum] || {
                         name: `Episode ${ep.episodeNum}`,
                         still_path: null,
-                        overview: "No description available."
+                        overview: "No description available.",
                     };
 
                     const stillUrl = epDetails.still_path
                         ? `https://image.tmdb.org/t/p/w300${epDetails.still_path}`
                         : null;
 
-                    const pct = Math.round(ep.task.progress ?? 0);
-                    const speed = ep.task.speed ?? "Initializing";
-
-                    const handlePlay = () => {
-                        navigate(`/watch/${showId}?type=tv&offline=true&s=${season}&e=${ep.episodeNum}`);
-                    };
-
                     return (
                         <div
-                            key={ep.episodeKey || ep.taskKey}
+                            key={ep.episodeKey}
                             className="flex gap-4 p-3 rounded-lg bg-black/20 border border-[#3A3A3C]/40 hover:bg-white/[0.02] transition-colors relative"
                         >
-                            {/* Still Image / Progress Bar */}
-                            {!ep.isCompleted ? (
-                                <div className="w-24 h-[54px] rounded-md overflow-hidden bg-black/40 border border-[#3A3A3C] flex flex-col justify-center px-2 shrink-0">
-                                    {ep.task.status === 'queued' ? (
-                                        <>
-                                            <div className="flex justify-between text-[8px] font-black text-[#636366] uppercase mb-1">
-                                                <span>0%</span>
-                                                <span className="truncate max-w-[50px]">Queued</span>
-                                            </div>
-                                            <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden">
-                                                <div className="h-full bg-[#3A3A3C]" style={{ width: '0%' }} />
-                                            </div>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <div className="flex justify-between text-[8px] font-black text-[#FF9F0A] uppercase mb-1">
-                                                <span>{pct}%</span>
-                                                <span className="truncate max-w-[50px]">{speed}</span>
-                                            </div>
-                                            <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
-                                                <div className="h-full bg-[#FF9F0A]" style={{ width: `${pct}%` }} />
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
-                            ) : stillUrl ? (
+                            {stillUrl ? (
                                 <img
                                     src={stillUrl}
                                     alt={epDetails.name}
@@ -476,9 +229,7 @@ const SeasonSection = ({
                                 </div>
                             )}
 
-                            {/* Details */}
                             <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
-                                {/* Top Row: E{num} · {name} | Size */}
                                 <div className="flex justify-between items-baseline gap-4">
                                     <h4 className="text-white text-sm font-semibold truncate">
                                         E{ep.episodeNum} · {epDetails.name}
@@ -488,38 +239,25 @@ const SeasonSection = ({
                                     </span>
                                 </div>
 
-                                {/* Bottom Row: Overview | Actions */}
                                 <div className="flex justify-between items-center gap-4 mt-1">
                                     <p className="text-[#AEAEB2] text-xs line-clamp-2 flex-1 leading-tight">
                                         {epDetails.overview || "No description available."}
                                     </p>
                                     <div className="flex items-center gap-3 shrink-0">
-                                        {ep.isCompleted ? (
-                                            <>
-                                                <button
-                                                    onClick={handlePlay}
-                                                    className="text-[#E50914] hover:text-white transition-colors p-1"
-                                                    aria-label="Play episode"
-                                                >
-                                                    <Play className="w-3.5 h-3.5 fill-current" />
-                                                </button>
-                                                <button
-                                                    onClick={() => removeEpisodeDownload(ep.episodeKey!)}
-                                                    className="text-[#636366] hover:text-[#E50914] transition-colors p-1"
-                                                    aria-label="Delete episode"
-                                                >
-                                                    <Trash2 className="w-3.5 h-3.5" />
-                                                </button>
-                                            </>
-                                        ) : (
-                                            <button
-                                                onClick={() => removeTask(ep.taskKey!)}
-                                                className="text-[#636366] hover:text-[#E50914] transition-colors p-1"
-                                                aria-label="Cancel download"
-                                            >
-                                                <X className="w-3.5 h-3.5" />
-                                            </button>
-                                        )}
+                                        <button
+                                            onClick={() => navigate(`/watch/${showId}?type=tv&offline=true&s=${season}&e=${ep.episodeNum}`)}
+                                            className="text-[#E50914] hover:text-white transition-colors p-1"
+                                            aria-label="Play episode"
+                                        >
+                                            <Play className="w-3.5 h-3.5 fill-current" />
+                                        </button>
+                                        <button
+                                            onClick={() => removeEpisodeDownload(ep.episodeKey)}
+                                            className="text-[#636366] hover:text-[#E50914] transition-colors p-1"
+                                            aria-label="Delete episode"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -532,69 +270,53 @@ const SeasonSection = ({
 };
 
 const SeriesCard = ({ group }: { group: SeriesGroup }) => {
-    const [expanded, setExpanded] = useState(group.activeTasks.length > 0);
+    const [expanded, setExpanded] = useState(false);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const navigate = useNavigate();
-    const { removeEpisodeDownload, removeTask } = useDownloadStore();
-
-    // Auto-expand when downloads begin
-    useEffect(() => {
-        if (group.activeTasks.length > 0) {
-            setExpanded(true);
-        }
-    }, [group.activeTasks.length]);
+    const { removeEpisodeDownload } = useDownloadStore();
 
     const completedCount = group.episodes.length;
     const totalSize = group.episodes.reduce((acc, e) => acc + (e.task.size ?? 0), 0);
-    const totalSizeGB = (totalSize / (1024 ** 3)).toFixed(1);
-    const totalSizeMB = (totalSize / (1024 ** 2)).toFixed(0);
-    const sizeText = totalSize >= 1024 ** 3 ? `${totalSizeGB} GB` : `${totalSizeMB} MB`;
+    const sizeText =
+        totalSize >= 1024 ** 3
+            ? `${(totalSize / 1024 ** 3).toFixed(1)} GB`
+            : `${(totalSize / 1024 ** 2).toFixed(0)} MB`;
 
-    // Get poster path from any episode
     const posterPath = useMemo(() => {
-        return group.episodes.find(e => e.task.media?.posterPath)?.task.media?.posterPath
-            || group.activeTasks.find(t => t.task.media?.posterPath)?.task.media?.posterPath;
-    }, [group.episodes, group.activeTasks]);
+        return group.episodes.find((e) => e.task.media?.posterPath)?.task.media?.posterPath;
+    }, [group.episodes]);
 
-    // Find the chronologically first completed episode to play
     const firstEpisode = useMemo(() => {
         if (group.episodes.length === 0) return null;
         return [...group.episodes].sort((a, b) => {
-            const matchA = a.episodeKey.match(/s(\d+)e(\d+)/);
-            const matchB = b.episodeKey.match(/s(\d+)e(\d+)/);
-            const sA = matchA ? parseInt(matchA[1]) : 1;
-            const eA = matchA ? parseInt(matchA[2]) : 1;
-            const sB = matchB ? parseInt(matchB[1]) : 1;
-            const eB = matchB ? parseInt(matchB[2]) : 1;
-            if (sA !== sB) return sA - sB;
-            return eA - eB;
+            const mA = a.episodeKey.match(/s(\d+)e(\d+)/);
+            const mB = b.episodeKey.match(/s(\d+)e(\d+)/);
+            const sA = mA ? parseInt(mA[1], 10) : 1;
+            const eA = mA ? parseInt(mA[2], 10) : 1;
+            const sB = mB ? parseInt(mB[1], 10) : 1;
+            const eB = mB ? parseInt(mB[2], 10) : 1;
+            return sA !== sB ? sA - sB : eA - eB;
         })[0];
     }, [group.episodes]);
 
-    // Get all unique seasons present (scanned or active)
     const seasonsList = useMemo(() => {
         const set = new Set<number>();
         for (const ep of group.episodes) {
             const match = ep.episodeKey.match(/s(\d+)/);
-            if (match) set.add(parseInt(match[1]));
-        }
-        for (const at of group.activeTasks) {
-            const match = at.taskKey.match(/:s(\d+)e(\d+)/i);
-            if (match) set.add(parseInt(match[1]));
+            if (match) set.add(parseInt(match[1], 10));
         }
         return Array.from(set).sort((a, b) => a - b);
-    }, [group.episodes, group.activeTasks]);
+    }, [group.episodes]);
 
     const seasonsText = seasonsList.length === 1 ? `Season ${seasonsList[0]}` : `${seasonsList.length} Seasons`;
 
     return (
         <div className="bg-[#1C1C1E] rounded-xl border border-[#3A3A3C] overflow-hidden transition-colors">
-            {/* Header / Collapsed View */}
             <div
                 onClick={() => setExpanded(!expanded)}
                 className="w-full flex gap-4 p-4 hover:bg-white/[0.02] transition-colors cursor-pointer text-left items-center justify-between"
             >
                 <div className="flex gap-4 items-center min-w-0 flex-1">
-                    {/* Poster */}
                     {posterPath ? (
                         <img
                             src={`https://image.tmdb.org/t/p/w185${posterPath}`}
@@ -607,24 +329,22 @@ const SeriesCard = ({ group }: { group: SeriesGroup }) => {
                         </div>
                     )}
 
-                    {/* Meta info */}
                     <div className="min-w-0 flex-1 flex flex-col justify-center">
                         <h3 className="text-white text-base font-bold truncate leading-tight">
                             {group.title}
                         </h3>
                         <p className="text-[#AEAEB2] text-xs font-medium mt-1 leading-none">
-                            {seasonsText} · {completedCount} episode{completedCount > 1 ? 's' : ''} · {sizeText}
+                            {seasonsText} · {completedCount} episode{completedCount > 1 ? "s" : ""} · {sizeText}
                         </p>
-                        
-                        {/* Play First Button */}
+
                         {firstEpisode && (
                             <div className="flex">
                                 <button
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         const m = firstEpisode.episodeKey.match(/s(\d+)e(\d+)/);
-                                        const s = m ? m[1] : '1';
-                                        const ep = m ? m[2] : '1';
+                                        const s = m ? m[1] : "1";
+                                        const ep = m ? m[2] : "1";
                                         navigate(`/watch/${group.showId}?type=tv&offline=true&s=${s}&e=${ep}`);
                                     }}
                                     className="mt-3 bg-[#E50914] hover:bg-[#B00610] text-white flex items-center gap-1.5 h-8 px-4 rounded-md text-xs font-semibold transition-colors"
@@ -637,58 +357,73 @@ const SeriesCard = ({ group }: { group: SeriesGroup }) => {
                     </div>
                 </div>
 
-                {/* Expand / Collapse Indicator & Actions */}
                 <div className="flex items-center gap-3 shrink-0 px-2">
-                    {group.activeTasks.length > 0 && (
-                        <span className="text-[10px] font-bold text-[#FF9F0A] uppercase tracking-wider bg-[#FF9F0A]/10 border border-[#FF9F0A]/20 px-2 py-0.5 rounded-full">
-                            {group.activeTasks.length} downloading
-                        </span>
-                    )}
                     {completedCount > 0 && (
-                        <button
-                            onClick={async (e) => {
-                                e.stopPropagation();
-                                if (confirm(`Are you sure you want to delete all ${completedCount} downloaded episodes of "${group.title}"?`)) {
-                                    for (const ep of group.episodes) {
-                                        await removeEpisodeDownload(ep.episodeKey);
-                                    }
-                                }
-                            }}
-                            className="text-[#636366] hover:text-[#E50914] transition-colors p-1"
-                            title="Delete entire show"
-                            aria-label="Delete entire show"
-                        >
-                            <Trash2 className="w-4 h-4" />
-                        </button>
+                        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                            <AlertDialogTrigger asChild>
+                                <button
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setDeleteDialogOpen(true);
+                                    }}
+                                    className="text-[#636366] hover:text-[#E50914] transition-colors p-1"
+                                    title="Delete entire show"
+                                    aria-label="Delete entire show"
+                                >
+                                    <Trash2 className="w-4 h-4" />
+                                </button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent
+                                className="bg-[#1C1C1E] border-[#3A3A3C] text-white"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Delete entire show?</AlertDialogTitle>
+                                    <AlertDialogDescription className="text-[#AEAEB2]">
+                                        Are you sure you want to permanently delete all {completedCount} local episode{completedCount > 1 ? "s" : ""} of "{group.title}"? This cannot be undone.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel className="bg-transparent border-[#3A3A3C] text-white hover:bg-white/5 hover:text-white">
+                                        Keep
+                                    </AlertDialogCancel>
+                                    <AlertDialogAction
+                                        className="bg-[#E50914] hover:bg-[#B00610] text-white"
+                                        onClick={async () => {
+                                            for (const ep of group.episodes) {
+                                                await removeEpisodeDownload(ep.episodeKey);
+                                            }
+                                            setDeleteDialogOpen(false);
+                                        }}
+                                    >
+                                        Delete All
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
                     )}
-                    {expanded ? <ChevronDown className="w-5 h-5 text-[#AEAEB2]" /> : <ChevronRight className="w-5 h-5 text-[#AEAEB2]" />}
+                    {expanded ? (
+                        <ChevronDown className="w-5 h-5 text-[#AEAEB2]" />
+                    ) : (
+                        <ChevronRight className="w-5 h-5 text-[#AEAEB2]" />
+                    )}
                 </div>
             </div>
 
-            {/* Expanded List */}
             {expanded && (
                 <div className="border-t border-[#3A3A3C] divide-y divide-[#3A3A3C]/50">
                     {seasonsList.map((seasonNum) => {
-                        const seasonStr = String(seasonNum);
-                        const eps = group.episodes.filter(ep => {
+                        const eps = group.episodes.filter((ep) => {
                             const match = ep.episodeKey.match(/s(\d+)/);
-                            return match ? parseInt(match[1]) === seasonNum : false;
+                            return match ? parseInt(match[1], 10) === seasonNum : false;
                         });
-                        const activeForSeason = group.activeTasks.filter(at => {
-                            const match = at.taskKey.match(/:s(\d+)e(\d+)/i);
-                            const sNum = match ? parseInt(match[1]) : 1;
-                            return sNum === seasonNum;
-                        });
-
                         return (
                             <SeasonSection
-                                key={seasonStr}
+                                key={seasonNum}
                                 showId={group.showId}
                                 season={seasonNum}
                                 episodes={eps}
-                                activeTasks={activeForSeason}
                                 removeEpisodeDownload={removeEpisodeDownload}
-                                removeTask={removeTask}
                                 navigate={navigate}
                             />
                         );
@@ -703,19 +438,17 @@ const SeriesCard = ({ group }: { group: SeriesGroup }) => {
 const DownloadsPage = () => {
     const navigate = useNavigate();
     const { toast } = useToast();
-    const { offlineLibrary, episodeLibrary, tasks, deleteOfflineItem, removeEpisodeDownload, removeTask, clearTasks, p2pEngineReady, globalStats } =
-        useDownloadStore();
-    const [selectedTaskKey, setSelectedTaskKey] = useState<string | null>(null);
-    const [engineStarting, setEngineStarting] = useState(false);
+    const { offlineLibrary, episodeLibrary, deleteOfflineItem } = useDownloadStore();
     const [scanning, setScanning] = useState(false);
-    const [view, setView] = useState<'grid' | 'list'>('grid');
-    const [activeTab, setActiveTab] = useState<'all' | 'movies' | 'tv'>('all');
+    const [view, setView] = useState<"grid" | "list">("grid");
+    const [activeTab, setActiveTab] = useState<"all" | "movies" | "tv">("all");
 
     const handleScan = async () => {
+        if (!isTauri) return;
         setScanning(true);
         try {
             await scanAndSyncLibrary();
-            toast({ title: "Library scan complete", description: "Your offline library is up to date." });
+            toast({ title: "Library scan complete", description: "Your local library is up to date." });
         } catch (err) {
             toast({ title: "Scan failed", description: String(err), variant: "destructive" });
         } finally {
@@ -723,56 +456,14 @@ const DownloadsPage = () => {
         }
     };
 
-    // Removed auto-start engine on mount to prevent unnecessary background processes.
-
     useEffect(() => {
-        // Automatically scan and sync library on mount to clean up orphans instantly
-        scanAndSyncLibrary().catch(e => console.error("On-mount library scan failed:", e));
+        if (isTauri) {
+            scanAndSyncLibrary().catch((e) => console.error("On-mount library scan failed:", e));
+        }
     }, []);
-
-    const handleStartEngine = async () => {
-        if (!isTauri) return;
-        setEngineStarting(true);
-        try {
-            const { invoke } = await import("@tauri-apps/api/core");
-            await invoke("spawn_p2p_engine");
-            useDownloadStore.getState().setP2pReady(true);
-            toast({ title: "Engine started", description: "P2P engine is now online." });
-        } catch (e) {
-            console.error("Failed to start engine:", e);
-            toast({
-                title: "Engine failed to start",
-                description: String(e),
-                variant: "destructive",
-            });
-        } finally {
-            setEngineStarting(false);
-        }
-    };
-
-    const handleStopEngine = async () => {
-        if (!isTauri) return;
-        try {
-            const { invoke } = await import("@tauri-apps/api/core");
-            await invoke("kill_p2p_engine");
-            useDownloadStore.getState().setP2pReady(false);
-            useDownloadStore.getState().clearTasks();
-            toast({ title: "Engine stopped", description: "P2P engine is now offline. All active torrents cleared." });
-        } catch (e) {
-            console.error("Failed to stop engine:", e);
-            toast({
-                title: "Failed to stop engine",
-                description: String(e),
-                variant: "destructive",
-            });
-        }
-    };
 
     const offlineIds = useMemo(() => Object.keys(offlineLibrary).map(Number), [offlineLibrary]);
     const episodeKeys = useMemo(() => Object.keys(episodeLibrary), [episodeLibrary]);
-    const taskKeys = useMemo(() => Object.keys(tasks), [tasks]);
-    const activeEpTasks = useMemo(() => taskKeys.filter(k => k.includes(':s')), [taskKeys]);
-    const regularTasks = useMemo(() => taskKeys.filter(k => !k.includes(':s')), [taskKeys]);
 
     const seriesGroups = useMemo(() => {
         const groups = new Map<number, SeriesGroup>();
@@ -782,45 +473,23 @@ const DownloadsPage = () => {
             const sid = task.media.id;
             const match = epKey.match(/^(\d+):s(\d+)e(\d+)/);
             const label = match ? `S${match[2]}:E${match[3]}` : epKey;
-            const baseTitle = task.media.title.replace(/ - S\d+:E\d+$/, '');
+            const baseTitle = task.media.title.replace(/ - S\d+:E\d+$/, "");
             const sizeMB = ((task.size ?? 0) / (1024 * 1024)).toFixed(0);
             if (!groups.has(sid)) {
-                groups.set(sid, { showId: sid, title: baseTitle, episodes: [], activeTasks: [] });
+                groups.set(sid, { showId: sid, title: baseTitle, episodes: [] });
             }
             groups.get(sid)!.episodes.push({ episodeKey: epKey, label, task, sizeMB });
         }
-
-        for (const tKey of activeEpTasks) {
-            const task = tasks[tKey];
-            if (!task?.media) continue;
-            const sid = task.media.id;
-            const baseTitle = task.media.title.replace(/ - S\d+:E\d+$/, '');
-            const epLabel = task.media.title.match(/S\d+:E\d+/)?.[0] ?? tKey;
-            if (!groups.has(sid)) {
-                groups.set(sid, { showId: sid, title: baseTitle, episodes: [], activeTasks: [] });
-            }
-            const group = groups.get(sid)!;
-            if (!group.activeTasks.find(a => a.taskKey === tKey)) {
-                group.activeTasks.push({ taskKey: tKey, label: epLabel, task });
-            }
-        }
         return groups;
-    }, [episodeKeys, episodeLibrary, activeEpTasks, tasks]);
+    }, [episodeKeys, episodeLibrary]);
 
-    const isEmpty = offlineIds.length === 0 && regularTasks.length === 0 && episodeKeys.length === 0 && activeEpTasks.length === 0;
-
-    const totalSizeBytes = [...offlineIds, ...episodeKeys].reduce((acc, id) => {
-        const t = typeof id === 'number' ? offlineLibrary[id] : episodeLibrary[id as any];
-        return acc + (t?.size ?? 0);
-    }, 0);
-    const totalSizeGB = (totalSizeBytes / (1024 ** 3)).toFixed(1);
+    const isEmpty = offlineIds.length === 0 && episodeKeys.length === 0;
 
     return (
         <div className="min-h-screen bg-[#0D0D0D] text-white">
             <Navbar />
             <div className="pt-24 pb-20 px-4 md:px-8 max-w-[1400px] mx-auto">
-
-                {/* ── Header ── */}
+                {/* Header */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10 pb-6 border-b border-white/5">
                     <div className="flex items-center gap-4">
                         <Button
@@ -834,183 +503,128 @@ const DownloadsPage = () => {
                         </Button>
                         <div className="flex items-center gap-3">
                             <div className="w-12 h-12 rounded-xl bg-[#E50914]/10 flex items-center justify-center border border-[#E50914]/20">
-                                <Download className="w-6 h-6 text-[#E50914]" />
+                                <HardDrive className="w-6 h-6 text-[#E50914]" />
                             </div>
                             <div>
                                 <div className="flex items-center gap-4">
-                                    <h1 className="text-3xl font-black tracking-tight">Downloads</h1>
+                                    <h1 className="text-3xl font-black tracking-tight">Library</h1>
                                     <div className="flex items-center gap-2">
                                         <button
-                                            onClick={() => setView('grid')}
+                                            onClick={() => setView("grid")}
                                             className={`p-2 rounded-lg transition-colors ${
-                                                view === 'grid'
-                                                    ? 'bg-[#E50914]/10 text-[#E50914]'
-                                                    : 'text-[#636366] hover:text-white'
+                                                view === "grid"
+                                                    ? "bg-[#E50914]/10 text-[#E50914]"
+                                                    : "text-[#636366] hover:text-white"
                                             }`}
+                                            aria-label="Grid view"
                                         >
                                             <LayoutGrid className="w-4 h-4" />
                                         </button>
                                         <button
-                                            onClick={() => setView('list')}
+                                            onClick={() => setView("list")}
                                             className={`p-2 rounded-lg transition-colors ${
-                                                view === 'list'
-                                                    ? 'bg-[#E50914]/10 text-[#E50914]'
-                                                    : 'text-[#636366] hover:text-white'
+                                                view === "list"
+                                                    ? "bg-[#E50914]/10 text-[#E50914]"
+                                                    : "text-[#636366] hover:text-white"
                                             }`}
+                                            aria-label="List view"
                                         >
                                             <List className="w-4 h-4" />
                                         </button>
                                     </div>
                                 </div>
-                                <p className="text-[#AEAEB2] text-sm font-medium">Your offline library</p>
+                                <p className="text-[#AEAEB2] text-sm font-medium">Your local offline library</p>
                             </div>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-3 flex-wrap">
-                        <EngineStatusPill ready={p2pEngineReady} liveGlobalPeers={globalStats?.live_peers} />
-
-                        {!p2pEngineReady && isTauri && (
-                            <Button
-                                onClick={handleStartEngine}
-                                disabled={engineStarting}
-                                size="sm"
-                                className="h-8 px-3 gap-1.5 bg-[#34C759]/10 hover:bg-[#34C759]/20 text-[#34C759] border border-[#34C759]/20 rounded-full text-[10px] font-black uppercase tracking-widest"
-                            >
-                                {engineStarting ? (
-                                    <Loader2 className="w-3 h-3 animate-spin" />
-                                ) : (
-                                    <Power className="w-3 h-3" />
-                                )}
-                                {engineStarting ? "Starting..." : "Start Engine"}
-                            </Button>
-                        )}
-
-                        {p2pEngineReady && isTauri && (
-                            <div className="flex items-center gap-2">
-                                <Button
-                                    onClick={handleStopEngine}
-                                    size="sm"
-                                    className="h-8 px-3 gap-1.5 bg-[#E50914]/10 hover:bg-[#E50914]/20 text-[#E50914] border border-[#E50914]/20 rounded-full text-[10px] font-black uppercase tracking-widest"
-                                >
-                                    <Power className="w-3 h-3" />
-                                    Stop Engine
-                                </Button>
-                                <div className="flex items-center gap-2 bg-[#1C1C1E] border border-[#3A3A3C] px-4 py-2 rounded-xl">
-                                    <Activity className="w-4 h-4 text-[#34C759]" />
-                                    <span className="text-xs font-bold text-[#34C759] uppercase tracking-widest">
-                                        {Math.floor((globalStats?.uptime_seconds ?? 0) / 60)}m uptime
-                                    </span>
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                    {isTauri && (
+                        <Button
+                            onClick={handleScan}
+                            disabled={scanning}
+                            size="sm"
+                            variant="outline"
+                            className="h-9 px-4 gap-2 text-xs uppercase font-bold tracking-widest bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5 self-start md:self-auto"
+                        >
+                            {scanning ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                                <RefreshCw className="w-3.5 h-3.5" />
+                            )}
+                            {scanning ? "Scanning..." : "Scan Library"}
+                        </Button>
+                    )}
                 </div>
 
-                {/* ── Empty State ── */}
+                {/* Empty State */}
                 {isEmpty && (
                     <div className="flex flex-col items-center justify-center py-32 text-center animate-in fade-in max-w-md mx-auto">
                         <div className="w-20 h-20 rounded-full bg-[#1C1C1E] flex items-center justify-center mb-6 border border-[#3A3A3C]/40 shadow-[0_8px_30px_rgb(0,0,0,0.4)]">
                             <HardDrive className="w-10 h-10 text-[#636366]" />
                         </div>
-                        <h2 className="text-xl font-bold mb-2 text-white">No Downloads Found</h2>
+                        <h2 className="text-xl font-bold mb-2 text-white">Your Library Is Empty</h2>
                         <p className="text-[#AEAEB2] text-sm max-w-sm mb-8 leading-relaxed">
-                            Your offline library is currently empty. Explore trending movies and shows, and save them directly to your device to watch without internet.
+                            Add movies or TV episodes you own to your Downloads/StreamVault folder, then click Scan Library to play them offline.
                         </p>
-                        <Button asChild className="bg-[#E50914] hover:bg-[#B00610] text-white px-8 h-11 rounded-md text-sm font-semibold transition-all shadow-[0_4px_14px_rgba(229,9,20,0.4)] hover:shadow-[0_6px_20px_rgba(229,9,20,0.6)]">
-                            <Link to="/">Explore Trending Content</Link>
-                        </Button>
+                        <div className="flex flex-wrap justify-center gap-3">
+                            {isTauri && (
+                                <Button
+                                    onClick={handleScan}
+                                    disabled={scanning}
+                                    className="bg-[#E50914] hover:bg-[#B00610] text-white px-6 h-11 rounded-md text-sm font-semibold"
+                                >
+                                    {scanning ? "Scanning..." : "Scan Library"}
+                                </Button>
+                            )}
+                            <Button asChild variant="outline" className="border-[#3A3A3C] text-white hover:bg-white/5 px-6 h-11 rounded-md text-sm font-semibold">
+                                <Link to="/">Explore Titles</Link>
+                            </Button>
+                        </div>
                     </div>
                 )}
 
-                {/* ── Active Downloads Queue (movies only — episodes shown in series groups) ── */}
-                {regularTasks.length > 0 && (
-                    <section className="mb-12">
-                        <div className="flex items-center justify-between mb-5">
-                            <h2 className="text-sm font-black uppercase tracking-widest text-[#AEAEB2]">
-                                Active Queue · {regularTasks.length}
-                            </h2>
-                            <button
-                                onClick={clearTasks}
-                                className="text-[11px] font-bold text-[#E50914]/60 hover:text-[#E50914] uppercase tracking-widest transition-colors"
-                            >
-                                Clear All
-                            </button>
-                        </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
-                            {regularTasks.map((key) => (
-                                <ActiveTaskCard
-                                    key={key}
-                                    taskKey={key}
-                                    onOpen={() => setSelectedTaskKey(key)}
-                                    onCancel={() => removeTask(key)}
-                                />
-                            ))}
-                        </div>
-                    </section>
-                )}
-
-                {/* ── Offline Library ── */}
+                {/* Offline Library */}
                 {(offlineIds.length > 0 || seriesGroups.size > 0) && (
                     <section>
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 border-b border-white/5 pb-4">
-                            <div className="flex items-center gap-6">
-                                <h2 className="text-sm font-black uppercase tracking-widest text-[#AEAEB2]">
-                                    Offline Library
-                                </h2>
-                                
-                                {/* Tabs */}
-                                <div className="flex items-center gap-1.5 bg-[#1C1C1E] p-1 rounded-xl border border-[#3A3A3C]">
-                                    <button
-                                        onClick={() => setActiveTab('all')}
-                                        className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1 ${
-                                            activeTab === 'all'
-                                                ? 'bg-[#E50914] text-white shadow-md shadow-[#E50914]/20'
-                                                : 'text-[#AEAEB2] hover:text-white'
-                                        }`}
-                                    >
-                                        All ({offlineIds.length + seriesGroups.size})
-                                    </button>
-                                    <button
-                                        onClick={() => setActiveTab('movies')}
-                                        className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 ${
-                                            activeTab === 'movies'
-                                                ? 'bg-[#E50914] text-white shadow-md shadow-[#E50914]/20'
-                                                : 'text-[#AEAEB2] hover:text-white'
-                                        }`}
-                                    >
-                                        <Film className="w-3 h-3" />
-                                        Movies ({offlineIds.length})
-                                    </button>
-                                    <button
-                                        onClick={() => setActiveTab('tv')}
-                                        className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 ${
-                                            activeTab === 'tv'
-                                                ? 'bg-[#E50914] text-white shadow-md shadow-[#E50914]/20'
-                                                : 'text-[#AEAEB2] hover:text-white'
-                                        }`}
-                                    >
-                                        <Tv className="w-3 h-3" />
-                                        TV Shows ({seriesGroups.size})
-                                    </button>
-                                </div>
+                            <div className="flex items-center gap-1.5 bg-[#1C1C1E] p-1 rounded-xl border border-[#3A3A3C] w-fit">
+                                <button
+                                    onClick={() => setActiveTab("all")}
+                                    className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1 ${
+                                        activeTab === "all"
+                                            ? "bg-[#E50914] text-white shadow-md shadow-[#E50914]/20"
+                                            : "text-[#AEAEB2] hover:text-white"
+                                    }`}
+                                >
+                                    All ({offlineIds.length + seriesGroups.size})
+                                </button>
+                                <button
+                                    onClick={() => setActiveTab("movies")}
+                                    className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 ${
+                                        activeTab === "movies"
+                                            ? "bg-[#E50914] text-white shadow-md shadow-[#E50914]/20"
+                                            : "text-[#AEAEB2] hover:text-white"
+                                    }`}
+                                >
+                                    <Film className="w-3 h-3" />
+                                    Movies ({offlineIds.length})
+                                </button>
+                                <button
+                                    onClick={() => setActiveTab("tv")}
+                                    className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 ${
+                                        activeTab === "tv"
+                                            ? "bg-[#E50914] text-white shadow-md shadow-[#E50914]/20"
+                                            : "text-[#AEAEB2] hover:text-white"
+                                    }`}
+                                >
+                                    <Tv className="w-3 h-3" />
+                                    TV Shows ({seriesGroups.size})
+                                </button>
                             </div>
-
-                            <Button 
-                                onClick={handleScan} 
-                                disabled={scanning}
-                                size="sm"
-                                variant="outline"
-                                className="h-8 text-[10px] uppercase font-bold tracking-widest bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5 self-end md:self-auto"
-                            >
-                                {scanning ? <Loader2 className="w-3 h-3 mr-1.5 animate-spin" /> : null}
-                                {scanning ? "Scanning..." : "Scan Library"}
-                            </Button>
                         </div>
 
-                        {/* Movies (individual cards) */}
-                        {offlineIds.length > 0 && (activeTab === 'all' || activeTab === 'movies') && (
-                            view === 'grid' ? (
+                        {offlineIds.length > 0 && (activeTab === "all" || activeTab === "movies") &&
+                            (view === "grid" ? (
                                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6 mb-8">
                                     {offlineIds.map((id) => (
                                         <OfflineCard
@@ -1027,28 +641,20 @@ const DownloadsPage = () => {
                                         return (
                                             <div
                                                 key={task.media.id}
-                                                onClick={() => navigate(
-                                                    `/watch/${task.media.id}?offline=true`
-                                                )}
-                                                className="flex items-center gap-4 p-3 
-                                                rounded-xl bg-[#1C1C1E] border border-[#3A3A3C]
-                                                hover:border-[#E50914]/50 cursor-pointer 
-                                                transition-colors"
+                                                onClick={() => navigate(`/watch/${task.media.id}?offline=true`)}
+                                                className="flex items-center gap-4 p-3 rounded-xl bg-[#1C1C1E] border border-[#3A3A3C] hover:border-[#E50914]/50 cursor-pointer transition-colors"
                                             >
                                                 <img
                                                     src={`https://image.tmdb.org/t/p/w92${task.media.posterPath}`}
-                                                    className="w-[48px] aspect-[2/3] object-cover 
-                                                    rounded-md shrink-0"
+                                                    alt={task.media.title}
+                                                    className="w-[48px] aspect-[2/3] object-cover rounded-md shrink-0"
                                                 />
                                                 <div className="flex-1 min-w-0">
                                                     <p className="text-white font-semibold truncate">
                                                         {task.media.title}
                                                     </p>
                                                     <p className="text-[#636366] text-xs mt-0.5">
-                                                        {task.media.year} • {
-                                                            ((task.size ?? 0) / (1024*1024*1024))
-                                                            .toFixed(2)
-                                                        } GB
+                                                        {task.media.year} • {((task.size ?? 0) / 1024 ** 3).toFixed(2)} GB
                                                     </p>
                                                 </div>
                                                 <Play className="w-4 h-4 text-[#636366] shrink-0" />
@@ -1056,13 +662,11 @@ const DownloadsPage = () => {
                                         );
                                     })}
                                 </div>
-                            )
-                        )}
+                            ))}
 
-                        {/* Series (grouped by show) */}
-                        {seriesGroups.size > 0 && (activeTab === 'all' || activeTab === 'tv') && (
+                        {seriesGroups.size > 0 && (activeTab === "all" || activeTab === "tv") && (
                             <div className="space-y-3">
-                                {Array.from(seriesGroups.values()).map(group => (
+                                {Array.from(seriesGroups.values()).map((group) => (
                                     <SeriesCard key={group.showId} group={group} />
                                 ))}
                             </div>
@@ -1070,11 +674,6 @@ const DownloadsPage = () => {
                     </section>
                 )}
             </div>
-
-            <DownloadDetailDialog
-                taskKey={selectedTaskKey}
-                onClose={() => setSelectedTaskKey(null)}
-            />
         </div>
     );
 };

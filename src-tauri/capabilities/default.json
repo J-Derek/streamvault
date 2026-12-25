@@ -3,25 +3,44 @@
   "identifier": "default",
   "description": "enables the default permissions",
   "windows": [
-    "main",
-    "player_webview",
-    "torrent_engine"
+    "main"
   ],
   "permissions": [
     "core:default",
     "core:path:default",
+    "fs:default",
     {
-      "identifier": "fs:default",
+      "identifier": "fs:allow-write-text-file",
       "allow": [
         {
           "path": "$APPDATA/**"
         }
       ]
     },
-    "fs:allow-write-text-file",
-    "fs:allow-read-text-file",
-    "fs:allow-exists",
-    "fs:allow-mkdir",
+    {
+      "identifier": "fs:allow-read-text-file",
+      "allow": [
+        {
+          "path": "$APPDATA/**"
+        }
+      ]
+    },
+    {
+      "identifier": "fs:allow-exists",
+      "allow": [
+        {
+          "path": "$APPDATA/**"
+        }
+      ]
+    },
+    {
+      "identifier": "fs:allow-mkdir",
+      "allow": [
+        {
+          "path": "$APPDATA/**"
+        }
+      ]
+    },
     "log:default",
     "core:window:allow-set-fullscreen",
     "core:window:allow-set-decorations",

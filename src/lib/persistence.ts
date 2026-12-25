@@ -1,9 +1,5 @@
 import { writeTextFile, readTextFile, BaseDirectory, exists, mkdir } from '@tauri-apps/plugin-fs';
-
-const isTauri = !!(
-    (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.TAURI_ENV_PLATFORM) ||
-    (typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window || 'isTauri' in window))
-);
+import { isTauri } from '@/lib/platform';
 
 export async function saveToDisk(filename: string, data: any) {
     if (!isTauri) return;

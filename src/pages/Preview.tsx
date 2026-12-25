@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useWatchlist } from "@/store/watchlist";
+import { useDownloadStore } from "@/store/downloads";
 import { 
     getTrendingAllPaginated, 
     getVideos, 
@@ -89,8 +90,8 @@ const PreviewPage = () => {
         const enrichedItems = await Promise.all(
             results.map(async (item) => {
                 try {
-                    const mediaType = item.media_type || (item.title ? 'movie' : 'tv');
-                    const videoData = await getVideos(mediaType, item.id);
+                    const itemType = ((item as { media_type?: string }).media_type || ('title' in item ? 'movie' : 'tv')) as 'movie' | 'tv';
+                    const videoData = await getVideos(itemType, item.id);
                     // Find the primary YouTube trailer
                     const trailer = videoData.results?.find(
                         (v) => v.type === 'Trailer' && v.site === 'YouTube'
@@ -98,12 +99,13 @@ const PreviewPage = () => {
                     if (trailer) {
                         return {
                             ...item,
-                            media_type: mediaType as 'movie' | 'tv',
+                            media_type: itemType,
                             trailerKey: trailer.key,
                         } as TrailerItem;
                     }
                 } catch (e) {
-                    console.warn(`No trailers located for ${item.title || item.name}:`, e);
+                    const fallbackLabel = 'title' in item ? item.title : item.name;
+                    console.warn(`No trailers located for ${fallbackLabel}:`, e);
                 }
                 return null;
             })
@@ -201,8 +203,8 @@ const PreviewPage = () => {
             });
     };
 
-    const toggleMute = (e: React.MouseEvent) => {
-        e.stopPropagation();
+    const toggleMute = (e?: React.MouseEvent) => {
+        e?.stopPropagation();
         setIsMuted(prev => !prev);
     };
 
@@ -456,7 +458,7 @@ const PreviewPage = () => {
                         >
                             {/* Sound Button */}
                             <SidebarButton
-                                onClick={(e: any) => toggleMute(e)}
+                                onClick={() => toggleMute()}
                                 icon={isMuted ? VolumeX : Volume2}
                                 label={isMuted ? "Mute" : "Unmute"}
                             />
@@ -495,7 +497,10 @@ const PreviewPage = () => {
 
                             {/* Play Button */}
                             <SidebarButton
-                                onClick={() => navigate(`/watch/${item.id}?type=${mediaType}`)}
+                                onClick={() => {
+                                    const isOwned = !!useDownloadStore.getState().offlineLibrary[item.id];
+                                    navigate(isOwned ? `/watch/${item.id}?type=${mediaType}&offline=true` : `/title/${item.id}?type=${mediaType}`);
+                                }}
                                 icon={Play}
                                 label="Watch"
                             />

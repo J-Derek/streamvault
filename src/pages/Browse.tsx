@@ -71,7 +71,7 @@ const BrowsePage = () => {
 
     const sort = params.get("sort") ?? "popularity.desc";
     const type = (params.get("type") as "movie" | "tv") ?? "movie";
-    const mediaType = params.get("type") === "tv" ? "tv" : "movie";
+    const mediaType: "movie" | "tv" = params.get("type") === "tv" ? "tv" : "movie";
     const chips = buildChips(params, genreMap);
 
     // Build discoverContent params from URL search params

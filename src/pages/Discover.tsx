@@ -11,7 +11,7 @@ import MovieCard from "@/components/MovieCard";
 import { useWatchlist } from "@/store/watchlist";
 import { 
     discoverContent, getGenres, getTrending, searchKeywords, 
-    getRecommendations, posterUrl, backdropUrl 
+    searchMovies, getRecommendations, posterUrl, backdropUrl 
 } from "@/lib/tmdb";
 import { normalizeMedia, type StreamVaultMedia } from "@/lib/tmdb-types";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -471,6 +471,7 @@ const MoodBoardSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
 // ─── 2. SWIPE MATCH SECTION ──────────────────────────────────
 
 const SwipeMatchSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
+    const navigate = useNavigate();
     const [deck, setDeck] = useState<any[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [likedMatches, setLikedMatches] = useState<any[]>([]);

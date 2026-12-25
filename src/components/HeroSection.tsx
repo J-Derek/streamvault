@@ -69,7 +69,7 @@ const HeroSection = () => {
     <section className="relative w-full h-[85vh] md:h-[90vh] overflow-hidden group">
       <img
         key={media.id}
-        src={backdropUrl(media.backdropPath, 'original')}
+        src={backdropUrl(media.backdropPath, 'w1280')}
         alt={media.title}
         className="absolute inset-0 w-full h-full object-cover animate-fade-in"
       />

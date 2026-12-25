@@ -1,63 +1,23 @@
 import { useState, useEffect } from "react";
 import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom";
 import CinematicLoader from "@/components/ui/CinematicLoader";
-import { ChevronLeft, ChevronRight, Play, Plus, Star, StarHalf, Check, ChevronDown, Server, Download, Copy, ExternalLink } from "lucide-react";
+import { ChevronLeft, Play, Plus, Star, StarHalf, Check, ChevronDown, ExternalLink } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/Navbar";
 import { getMovieDetails, getTVDetails, getTVSeasonDetails, getExternalIds, getWatchProviders, backdropUrl, posterUrl, profileUrl } from "@/lib/tmdb";
-import { normalizeMedia, mapTMDBStatus, PROVIDERS } from "@/lib/tmdb-types";
+import { normalizeMedia, mapTMDBStatus } from "@/lib/tmdb-types";
 import { useWatchlist, type WatchStatus } from "@/store/watchlist";
-import { TorrentioStreams } from "@/components/title/TorrentioStreams";
 import EpisodeList from "@/components/title/EpisodeList";
-import { DirectDownloadPanel } from "@/components/DirectDownloadPanel";
-import { UnifiedDownload } from "@/components/download/UnifiedDownload";
-import { downloadEpisode, downloadSeason } from "@/lib/downloads/manager";
 import { useDownloadStore } from "@/store/downloads";
 import { useSettingsStore } from "@/store/settings";
+import { isTauri, openExternalPlayer } from "@/lib/platform";
 
-const isTauri = typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window || 'isTauri' in window);
-
-const openInExternalPlayer = async (id: number, toast: any) => {
-    if (!isTauri) return;
-    try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        const item = useDownloadStore.getState().offlineLibrary[id];
-        let filePath: string | null = null;
-        if (item?.filePath && item.filePath !== 'p2p-engine') {
-            filePath = item.filePath;
-        }
-
-        const { preferredExternalPlayer, customPlayerPath } = useSettingsStore.getState();
-        let pathArg: string | null = null;
-        if (preferredExternalPlayer === 'vlc') {
-            pathArg = 'vlc';
-        } else if (preferredExternalPlayer === 'mpv') {
-            pathArg = 'mpv';
-        } else if (preferredExternalPlayer === 'custom') {
-            pathArg = customPlayerPath || null;
-        }
-
-        await invoke("open_in_external_player", { id, filePath, playerPath: pathArg });
-    } catch (e) {
-        console.error("Failed to open external player:", e);
-        if (toast) {
-            toast({
-                title: "Failed to open player",
-                description: String(e),
-                variant: "destructive",
-            });
-        }
-    }
-};
-
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────── helpers ────────────────────
 
 function formatRuntime(minutes?: number): string {
     if (!minutes) return "";
@@ -103,7 +63,7 @@ const STATUS_COLORS: Record<string, string> = {
     leaving: "bg-[#FF9F0A]/20 text-[#FF9F0A]",
 };
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ main component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ──────────────────── main component ────────────────────
 
 const TitleDetailPage = () => {
     const { id } = useParams<{ id: string }>();
@@ -115,11 +75,11 @@ const TitleDetailPage = () => {
     const { addItem, removeItem, updateStatus, isInWatchlist, getItem } = useWatchlist();
     const [selectedSeason, setSelectedSeason] = useState(1);
     const [selectedEpisode, setSelectedEpisode] = useState(1);
-    const [showStreams, setShowStreams] = useState(true); // Default to true now for discovery
 
-    const [seasonDownloading, setSeasonDownloading] = useState(false);
-
+    const offlineLibrary = useDownloadStore((s) => s.offlineLibrary);
+    const episodeLibrary = useDownloadStore((s) => s.episodeLibrary);
     const { preferredExternalPlayer } = useSettingsStore();
+
     const getPlayerLabel = () => {
         if (preferredExternalPlayer === 'vlc') return 'VLC';
         if (preferredExternalPlayer === 'mpv') return 'MPV';
@@ -132,14 +92,17 @@ const TitleDetailPage = () => {
     const inWatchlist = isInWatchlist(numId);
     const watchlistEntry = getItem(numId);
 
-    // Back button on scroll
+    const localEntry = mediaType === "movie"
+        ? offlineLibrary[numId]
+        : episodeLibrary[`${numId}:s${selectedSeason}e${selectedEpisode}`];
+    const isLocallyAvailable = !!localEntry;
+
     useEffect(() => {
         const onScroll = () => setShowBack(window.scrollY > 100);
         window.addEventListener("scroll", onScroll);
         return () => window.removeEventListener("scroll", onScroll);
     }, []);
 
-    // Fetch details
     const { data: details, isLoading, isError } = useQuery<any>({
         queryKey: ["titleDetail", numId, mediaType],
         queryFn: () => mediaType === "movie" ? getMovieDetails(numId) : getTVDetails(numId),
@@ -166,18 +129,18 @@ const TitleDetailPage = () => {
     });
 
     const imdbId = externalIds?.imdb_id;
-    const torrentioType = mediaType === "movie" ? "movie" : "series";
-    const torrentioId = mediaType === "movie" ? imdbId : `${imdbId}:${selectedSeason}:${selectedEpisode}`;
 
-    const { data: torrentData, isLoading: isLoadingTorrents } = useQuery<any>({
-        queryKey: ["torrentio", torrentioId],
-        queryFn: async () => {
-            if (!imdbId) return null;
-            const res = await fetch(`https://torrentio.strem.fun/stream/${torrentioType}/${torrentioId}.json`);
-            return res.json();
-        },
-        enabled: !!imdbId,
-    });
+    const handleOpenExternal = async () => {
+        try {
+            await openExternalPlayer(numId, localEntry?.filePath ?? null);
+        } catch (e) {
+            toast({
+                title: "Failed to open player",
+                description: String(e),
+                variant: "destructive",
+            });
+        }
+    };
 
     const handleWatchlist = () => {
         if (!details) return;
@@ -205,7 +168,8 @@ const TitleDetailPage = () => {
         if (!inWatchlist && details) {
             const d = details as any;
             addItem({
-                id: numId, mediaType,
+                id: numId,
+                mediaType,
                 title: mediaType === "movie" ? d.title : d.name,
                 posterPath: d.poster_path ?? null,
                 rating: d.vote_average ?? 0,
@@ -218,7 +182,6 @@ const TitleDetailPage = () => {
         toast({ title: `Moved to ${status}` });
     };
 
-    // ─── Loading skeleton ───
     if (isError) {
         return (
             <div className="min-h-screen bg-[#0D0D0D] flex items-center justify-center">
@@ -242,7 +205,7 @@ const TitleDetailPage = () => {
     }
 
     if (isLoading || !details) {
-        return <CinematicLoader text="Decrypting Title Details..." />;
+        return <CinematicLoader text="Loading Title Details..." />;
     }
 
     const isMovie = mediaType === "movie";
@@ -258,16 +221,18 @@ const TitleDetailPage = () => {
     const writers = crew.filter((c: any) => c.department === "Writing").slice(0, 8);
     const similar = (d.similar?.results ?? []).slice(0, 12);
     const reviews = (d.reviews?.results ?? []).slice(0, 5);
-    const videos = (d.videos?.results ?? []).filter((v: any) => v.site === "YouTube" && v.type === "Trailer");
+    const trailer = (d.videos?.results ?? []).find((v: any) => v.site === "YouTube" && v.type === "Trailer");
 
     const flatrateProviders = providers?.flatrate ?? [];
+    const rentProviders = providers?.rent ?? [];
+    const buyProviders = providers?.buy ?? [];
+    const hasAnyProviders = flatrateProviders.length > 0 || rentProviders.length > 0 || buyProviders.length > 0;
     const isLeaving = status === "leaving";
 
     return (
         <div className="min-h-screen bg-[#0D0D0D]">
             <Navbar />
 
-            {/* Back button */}
             {showBack && (
                 <button
                     onClick={() => navigate(-1)}
@@ -283,11 +248,10 @@ const TitleDetailPage = () => {
                 className="relative w-full min-h-[65vh] flex items-end overflow-hidden"
                 style={{ background: `url(${backdropUrl(d.backdrop_path, "w1280")}) center/cover no-repeat` }}
             >
-                {/* Gradient overlays */}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D] via-[#0D0D0D]/30 to-transparent" />
                 <div className="absolute inset-0 bg-gradient-to-r from-[#0D0D0D]/90 via-[#0D0D0D]/20 to-transparent" />
 
-                {/* Poster â€” desktop only */}
+                {/* Poster — desktop only */}
                 <div className="absolute right-8 bottom-0 hidden lg:block z-10">
                     <img
                         src={posterUrl(d.poster_path, "w342")}
@@ -298,11 +262,9 @@ const TitleDetailPage = () => {
 
                 {/* Content */}
                 <div className="relative z-10 w-full max-w-[1200px] mx-auto px-4 md:px-8 pb-12 pt-32">
-                    <div className="max-w-[550px] space-y-4">
-                        {/* Title */}
+                    <div className="max-w-[580px] space-y-4">
                         <h1 className="text-white font-black text-[28px] md:text-[48px] leading-tight">{title}</h1>
 
-                        {/* Metadata */}
                         <div className="flex flex-wrap items-center gap-2 text-sm text-[#AEAEB2]">
                             {year && <span>{year}</span>}
                             {runtime && <><span className="w-1 h-1 rounded-full bg-current" /><span>{runtime}</span></>}
@@ -317,7 +279,6 @@ const TitleDetailPage = () => {
                             )}
                         </div>
 
-                        {/* Star rating */}
                         {d.vote_average > 0 && (
                             <div className="flex items-center gap-2">
                                 <StarRating score={d.vote_average} />
@@ -325,7 +286,6 @@ const TitleDetailPage = () => {
                             </div>
                         )}
 
-                        {/* Genre pills */}
                         <div className="flex flex-wrap gap-2">
                             {genres.map((g) => (
                                 <Link
@@ -338,7 +298,6 @@ const TitleDetailPage = () => {
                             ))}
                         </div>
 
-                        {/* Synopsis */}
                         {d.overview && (
                             <p className="text-[#AEAEB2] text-sm md:text-base leading-relaxed line-clamp-3 max-w-md">
                                 {d.overview}
@@ -347,21 +306,28 @@ const TitleDetailPage = () => {
 
                         {/* CTA buttons */}
                         <div className="flex flex-wrap gap-3 pt-1">
-                            {isTauri && useDownloadStore.getState().offlineLibrary[numId] ? (
-                                <Button onClick={() => openInExternalPlayer(numId, toast)} className="gap-2 bg-[#E50914] hover:bg-[#B00610] text-white border-none h-11">
-                                    <Play className="w-5 h-5 fill-current" />
-                                    Play {mediaType === "tv" ? `S${selectedSeason}:E${selectedEpisode}` : "Now"} in {getPlayerLabel()}
-                                </Button>
-                            ) : (
-                                <Link to={`/watch/${numId}?type=${mediaType}${mediaType === "tv" ? `&s=${selectedSeason}&e=${selectedEpisode}` : ""}`}>
-                                    <Button className="gap-2 bg-[#E50914] hover:bg-[#B00610] text-white border-none h-11">
-                                        <Play className="w-5 h-5 fill-current" />
-                                        Play {mediaType === "tv" ? `S${selectedSeason}:E${selectedEpisode}` : "Now"}
-                                    </Button>
-                                </Link>
+                            {isLocallyAvailable && (
+                                <>
+                                    <Link to={`/watch/${numId}?type=${mediaType}&offline=true${mediaType === "tv" ? `&s=${selectedSeason}&e=${selectedEpisode}` : ""}`}>
+                                        <Button className="gap-2 bg-[#E50914] hover:bg-[#B00610] text-white border-none h-11">
+                                            <Play className="w-5 h-5 fill-current" />
+                                            Play Offline {mediaType === "tv" ? `S${selectedSeason}:E${selectedEpisode}` : ""}
+                                        </Button>
+                                    </Link>
+                                    {isTauri && (
+                                        <Button
+                                            variant="outline"
+                                            onClick={handleOpenExternal}
+                                            className="gap-2 bg-[#1C1C1E] border-[#3A3A3C] text-white hover:bg-[#2C2C2E] h-11 px-5"
+                                        >
+                                            <ExternalLink className="w-4 h-4" />
+                                            Open in {getPlayerLabel()}
+                                        </Button>
+                                    )}
+                                </>
                             )}
 
-                            {details?.videos?.results?.find((v: any) => v.type === 'Trailer') && (
+                            {trailer && (
                                 <Dialog>
                                     <DialogTrigger asChild>
                                         <Button variant="outline" className="gap-2 bg-[#1C1C1E] border-[#3A3A3C] text-white hover:bg-[#2C2C2E] h-11 px-5">
@@ -373,7 +339,7 @@ const TitleDetailPage = () => {
                                         <iframe
                                             width="100%"
                                             height="100%"
-                                            src={`https://www.youtube.com/embed/${details.videos.results.find((v: any) => v.type === 'Trailer').key}?autoplay=1`}
+                                            src={`https://www.youtube-nocookie.com/embed/${trailer.key}?autoplay=1`}
                                             title="Trailer"
                                             frameBorder="0"
                                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -382,17 +348,15 @@ const TitleDetailPage = () => {
                                     </DialogContent>
                                 </Dialog>
                             )}
+
                             <div className="flex">
                                 <Button
                                     variant="outline"
                                     onClick={handleWatchlist}
-                                    className={`gap-2 h-11 rounded-r-none border-r-0 ${inWatchlist
-                                        ? "bg-[#34C759]/10 border-[#34C759]/40 text-[#34C759] hover:bg-[#34C759]/20"
-                                        : "bg-[#2C2C2E] border-[#3A3A3C] text-white hover:bg-[#3A3A3C]"
-                                        }`}
+                                    className={`gap-2 h-11 ${inWatchlist ? "rounded-r-none border-r-0 bg-[#34C759]/10 border-[#34C759]/40 text-[#34C759] hover:bg-[#34C759]/20" : "bg-[#2C2C2E] border-[#3A3A3C] text-white hover:bg-[#3A3A3C]"}`}
                                 >
                                     {inWatchlist ? <Check className="w-4 h-4" /> : <Plus className="w-5 h-5" />}
-                                    {inWatchlist ? "In Watchlist" : "Watchlist"}
+                                    {inWatchlist ? (watchlistEntry?.status === "want" ? "In Watchlist" : watchlistEntry?.status) : "Watchlist"}
                                 </Button>
                                 {inWatchlist && (
                                     <DropdownMenu>
@@ -402,7 +366,7 @@ const TitleDetailPage = () => {
                                             </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white">
-                                            {(["watching", "done", "paused", "want"] as WatchStatus[]).map(s => (
+                                            {(["watching", "done", "paused", "want"] as WatchStatus[]).map((s) => (
                                                 <DropdownMenuItem key={s} onClick={() => handleStatusChange(s)} className="hover:bg-[#2C2C2E] cursor-pointer capitalize">
                                                     Move to {s === "want" ? "Want to Watch" : s}
                                                 </DropdownMenuItem>
@@ -414,94 +378,56 @@ const TitleDetailPage = () => {
                                     </DropdownMenu>
                                 )}
                             </div>
-                            {/* Download button */}
-                            {isTauri && (
-                                <UnifiedDownload
-                                    media={normalizeMedia(d, mediaType)}
-                                    torrentData={torrentData}
-                                    imdbId={imdbId}
-                                    details={d}
-                                    mediaType={mediaType}
-                                    isTauri={isTauri}
-                                />
-                            )}
                         </div>
-                        {/* Watch providers */}
-                        <div className="flex items-center gap-3 flex-wrap mt-4">
-                            <span className="text-[#636366] text-xs font-semibold uppercase tracking-wider">Official Streams:</span>
-                            {flatrateProviders.length > 0 ? (
-                                flatrateProviders.slice(0, 5).map((p: any) => (
-                                    <div key={p.provider_id} className="relative group/prov">
-                                        <img
-                                            src={profileUrl(p.logo_path, "w92")}
-                                            alt={p.provider_name}
-                                            className="w-7 h-7 rounded-md object-cover border border-[#3A3A3C]"
-                                        />
-                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-[#1C1C1E] text-white text-[10px] rounded opacity-0 group-hover/prov:opacity-100 transition-opacity whitespace-nowrap border border-[#3A3A3C] pointer-events-none">
-                                            {p.provider_name}
-                                        </div>
-                                    </div>
-                                ))
+
+                        {/* Where to Watch Legally */}
+                        <div className="mt-6 p-4 rounded-xl bg-[#1C1C1E]/85 border border-[#3A3A3C] space-y-3">
+                            <h2 className="text-xs font-black uppercase tracking-widest text-white">
+                                Where to Watch Legally
+                            </h2>
+                            {!hasAnyProviders ? (
+                                <p className="text-[#AEAEB2] text-xs">
+                                    No official streaming, rental, or purchase providers listed for your region yet.
+                                </p>
                             ) : (
-                                <span className="text-[#636366] text-xs">Not available on official platforms</span>
+                                <div className="space-y-2.5">
+                                    {[
+                                        { label: "Stream", list: flatrateProviders },
+                                        { label: "Rent", list: rentProviders },
+                                        { label: "Buy", list: buyProviders },
+                                    ]
+                                        .filter((group) => group.list.length > 0)
+                                        .map((group) => (
+                                            <div key={group.label} className="flex items-center gap-3 flex-wrap">
+                                                <span className="text-[#636366] text-[11px] font-bold uppercase tracking-wider w-12 shrink-0">
+                                                    {group.label}
+                                                </span>
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    {group.list.slice(0, 8).map((p: any) => (
+                                                        <div key={p.provider_id} className="flex items-center gap-1.5 bg-[#0D0D0D] border border-[#3A3A3C] rounded-lg px-2 py-1">
+                                                            <img
+                                                                src={profileUrl(p.logo_path, "w92")}
+                                                                alt={p.provider_name}
+                                                                className="w-5 h-5 rounded object-cover"
+                                                            />
+                                                            <span className="text-xs text-white/90">{p.provider_name}</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        ))}
+                                </div>
+                            )}
+                            {imdbId && (
+                                <p className="text-[11px] text-[#636366]">
+                                    IMDb ID: <span className="font-mono text-[#AEAEB2]">{imdbId}</span>
+                                </p>
                             )}
                         </div>
-
-                        {/* Stream / Download sources consolidated Accordion */}
-                        <Accordion type="single" collapsible defaultValue="streams" className="w-full mt-6 border-t border-white/[0.05]">
-                            <AccordionItem value="streams" className="border-b border-white/[0.05]">
-                                <AccordionTrigger className="hover:no-underline py-3 px-1 text-left [&[data-state=open]>svg]:rotate-180">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-1.5 h-3.5 bg-[#E50914] rounded-full shrink-0" />
-                                        <span className="text-[11px] font-black uppercase tracking-[0.2em] text-white flex items-center gap-2">
-                                            Verified Real-Time Streams
-                                            {isLoadingTorrents && (
-                                                <span className="w-3 h-3 rounded-full border border-white/30 border-t-white animate-spin inline-block" />
-                                            )}
-                                        </span>
-                                    </div>
-                                </AccordionTrigger>
-                                <AccordionContent className="pt-1 pb-3 px-1">
-                                    <TorrentioStreams
-                                        torrentData={torrentData}
-                                        isLoadingTorrents={isLoadingTorrents}
-                                        numId={numId}
-                                        mediaType={mediaType}
-                                        title={title}
-                                        selectedSeason={selectedSeason}
-                                        selectedEpisode={selectedEpisode}
-                                        details={d}
-                                        isTauri={isTauri}
-                                    />
-                                </AccordionContent>
-                            </AccordionItem>
-
-                            {isTauri && (
-                                <AccordionItem value="downloads" className="border-b border-white/[0.05]">
-                                    <AccordionTrigger className="hover:no-underline py-3 px-1 text-left [&[data-state=open]>svg]:rotate-180">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-1.5 h-3.5 bg-[#BF5AF2] rounded-full shrink-0" />
-                                            <span className="text-[11px] font-black uppercase tracking-[0.2em] text-white">
-                                                Direct Download Sources
-                                            </span>
-                                        </div>
-                                    </AccordionTrigger>
-                                    <AccordionContent className="pt-1 pb-3 px-1">
-                                        <DirectDownloadPanel
-                                            imdbId={imdbId}
-                                            media={normalizeMedia(d, mediaType)}
-                                            season={mediaType === 'tv' ? selectedSeason : undefined}
-                                            episode={mediaType === 'tv' ? selectedEpisode : undefined}
-                                            isAccordionMode={true}
-                                        />
-                                    </AccordionContent>
-                                </AccordionItem>
-                            )}
-                        </Accordion>                    </div>
+                    </div>
                 </div>
             </section>
 
-            {/* Leaving soon banner */}
             {isLeaving && (
                 <div className="bg-[#FF9F0A]/10 border-b border-[#FF9F0A]/30 py-2 px-4 text-center">
                     <span className="text-[#FF9F0A] text-sm font-medium">Leaving soon</span>
@@ -625,12 +551,7 @@ const TitleDetailPage = () => {
                                 onSeasonChange={setSelectedSeason}
                                 onEpisodeChange={setSelectedEpisode}
                                 numId={numId}
-                                title={title}
-                                imdbId={imdbId}
-                                isTauri={isTauri}
                                 formatDate={formatDate}
-                                posterPath={d.poster_path}
-                                backdropPath={d.backdrop_path}
                             />
                         </TabsContent>
                     )}
@@ -641,5 +562,3 @@ const TitleDetailPage = () => {
 };
 
 export default TitleDetailPage;
-
-

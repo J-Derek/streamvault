@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { posterUrl } from "@/lib/tmdb";
 import { useWatchlist, type WatchStatus } from "@/store/watchlist";
+import { useDownloadStore } from "@/store/downloads";
 
 const STATUS_LABELS: Record<WatchStatus, string> = {
     want: "Want to Watch",
@@ -26,6 +27,7 @@ interface WatchlistCardProps {
 
 const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => {
     const { getItem, removeItem, updateStatus } = useWatchlist();
+    const isOwned = useDownloadStore((s) => !!s.offlineLibrary[id]);
     const item = getItem(id);
     if (!item) return null;
 
@@ -72,9 +74,9 @@ const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => 
 
             {/* Actions */}
             <div className="flex items-center gap-2 shrink-0">
-                <Link to={`/watch/${item.id}`}>
+                <Link to={isOwned ? `/watch/${item.id}?type=${item.mediaType}&offline=true` : `/title/${item.id}?type=${item.mediaType}`}>
                     <Button size="sm" className="gap-1 bg-[#E50914] hover:bg-[#B00610] text-white h-8 text-xs">
-                        <Play className="w-3 h-3 fill-current" /> Play
+                        <Play className="w-3 h-3 fill-current" /> {isOwned ? "Play" : "View"}
                     </Button>
                 </Link>
 

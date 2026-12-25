@@ -154,13 +154,4 @@ export function normalizeMedia(
         status: mapTMDBStatus(item.status),
     };
 }
-export const PROVIDERS = [
-    { id: "torrentio", name: "Torrentio (Verified)", domain: "torrentio.strem.fun", reliability: "High", urlFormat: "torrentio" },
-    { id: "vidsrc-to", name: "Server 1 (VidSrc TO)", domain: "vidsrc.to", reliability: "High", urlFormat: "vidsrc-path" },
-    { id: "embed-su", name: "Server 2 (Embed SU)", domain: "embed.su", reliability: "High", urlFormat: "embed-su" },
-    { id: "vidlink", name: "Server 3 (VidLink)", domain: "vidlink.pro", reliability: "High", urlFormat: "vidlink" },
-    { id: "vidsrc-cc", name: "Server 4 (VidSrc CC)", domain: "vidsrc.cc", reliability: "Medium", urlFormat: "vidsrc-path" },
-    { id: "vidsrc-xyz", name: "Server 5 (VidSrc XYZ)", domain: "vidsrc.xyz", reliability: "Medium", urlFormat: "vidsrc-path" },
-    { id: "vidsrc-net", name: "Server 6 (VidSrc NET)", domain: "vidsrc.net", reliability: "Medium", urlFormat: "vidsrc-path" },
-];
 
