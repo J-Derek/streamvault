@@ -47,6 +47,13 @@ const SearchOverlay = ({ open, onClose }: SearchOverlayProps) => {
         return () => window.removeEventListener("keydown", handler);
     }, [onClose]);
 
+    // Clear debounce timer on unmount
+    useEffect(() => {
+        return () => {
+            if (debounceRef.current) clearTimeout(debounceRef.current);
+        };
+    }, []);
+
     const doSearch = useCallback((q: string) => {
         if (!q.trim()) { setResults([]); return; }
         setLoading(true);

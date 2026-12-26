@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,9 +14,10 @@ interface ContentRowProps {
   label: string;
   fetchFn: FetchFn;
   mediaType: "movie" | "tv";
+  seeAllHref?: string;
 }
 
-const ContentRow = ({ label, fetchFn, mediaType }: ContentRowProps) => {
+const ContentRow = ({ label, fetchFn, mediaType, seeAllHref }: ContentRowProps) => {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const { data, isLoading, isError } = useQuery({
@@ -33,9 +35,12 @@ const ContentRow = ({ label, fetchFn, mediaType }: ContentRowProps) => {
     <section className="relative group/row">
       <div className="flex items-center justify-between mb-4 px-4 md:px-8">
         <h2 className="text-lg md:text-xl font-bold text-white">{label}</h2>
-        <button className="text-sm text-[#AEAEB2] hover:text-white transition-colors">
+        <Link
+          to={seeAllHref ?? `/browse?type=${mediaType}`}
+          className="text-sm text-[#AEAEB2] hover:text-white transition-colors"
+        >
           See All →
-        </button>
+        </Link>
       </div>
 
       <div className="relative">
@@ -62,7 +67,7 @@ const ContentRow = ({ label, fetchFn, mediaType }: ContentRowProps) => {
         >
           {isLoading &&
             Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="flex-shrink-0 w-[160px] md:w-[180px] space-y-2">
+              <div key={i} className="flex-shrink-0 w-[140px] sm:w-[160px] md:w-[180px] space-y-2">
                 <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#1C1C1E] animate-pulse" />
                 <Skeleton className="h-4 w-3/4 bg-[#1C1C1E] animate-pulse" />
                 <Skeleton className="h-3 w-1/2 bg-[#1C1C1E] animate-pulse" />

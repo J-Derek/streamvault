@@ -76,68 +76,70 @@ const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => 
     }
 
     return (
-        <div className={`flex gap-4 p-4 rounded-xl border transition-all ${checked ? "bg-[#1C1C1E] border-[#E50914]/40" : "bg-[#1C1C1E] border-[#3A3A3C] hover:border-[#636366]"
+        <div className={`flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 rounded-xl border transition-all ${checked ? "bg-[#1C1C1E] border-[#E50914]/40" : "bg-[#1C1C1E] border-[#3A3A3C] hover:border-[#636366]"
             }`}>
-            {/* Checkbox on hover */}
-            <div className="relative shrink-0">
-                <img
-                    src={posterUrl(item.posterPath, "w92")}
-                    alt={item.title}
-                    className="w-[60px] h-[90px] object-cover rounded-lg bg-[#2C2C2E]"
-                />
-                <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => onCheck?.(id)}
-                    className="absolute top-1 left-1 w-4 h-4 rounded accent-[#E50914] opacity-0 hover:opacity-100 focus:opacity-100 cursor-pointer"
-                    style={{ opacity: checked ? 1 : undefined }}
-                    aria-label={`Select ${item.title}`}
-                />
-            </div>
+            <div className="flex gap-3 sm:gap-4 flex-1 min-w-0">
+                {/* Checkbox on hover */}
+                <div className="relative shrink-0">
+                    <img
+                        src={posterUrl(item.posterPath, "w92")}
+                        alt={item.title}
+                        className="w-[60px] h-[90px] object-cover rounded-lg bg-[#2C2C2E]"
+                    />
+                    <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => onCheck?.(id)}
+                        className="absolute top-1 left-1 w-4 h-4 rounded accent-[#E50914] opacity-0 hover:opacity-100 focus:opacity-100 cursor-pointer"
+                        style={{ opacity: checked ? 1 : undefined }}
+                        aria-label={`Select ${item.title}`}
+                    />
+                </div>
 
-            {/* Info */}
-            <div className="flex-1 min-w-0 py-1">
-                <div className="flex items-start gap-2 flex-wrap">
-                    <h3 className="text-white font-semibold text-[15px] truncate">{item.title}</h3>
-                    {item.year && <span className="text-[#AEAEB2] text-sm">({item.year})</span>}
-                </div>
-                <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    {isOwned && (
-                        <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[#34C759]/15 text-[#34C759] border border-[#34C759]/30 font-semibold">
-                            <HardDrive className="w-2.5 h-2.5" />
-                            In Library
-                        </span>
-                    )}
-                    {item.genres.slice(0, 2).map((g) => (
-                        <span key={g} className="text-[10px] px-2 py-0.5 rounded-full bg-[#2C2C2E] text-[#AEAEB2] border border-[#3A3A3C]">{g}</span>
-                    ))}
-                    {item.leavingSoon && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FF9F0A]/20 text-[#FF9F0A] border border-[#FF9F0A]/30 font-semibold">
-                            Leaving Soon
-                        </span>
-                    )}
-                </div>
-                {uniqueProviders.length > 0 && (
-                    <div className="flex items-center gap-1.5 mt-2">
-                        {uniqueProviders.map((p) => (
-                            <img
-                                key={p.provider_id}
-                                src={profileUrl(p.logo_path, "w92")}
-                                alt={p.provider_name}
-                                title={`${p.provider_name}${providers?.matchedRegion ? ` (${providers.matchedRegion})` : ""}`}
-                                className="w-5 h-5 rounded object-cover border border-[#3A3A3C]"
-                                loading="lazy"
-                            />
-                        ))}
+                {/* Info */}
+                <div className="flex-1 min-w-0 py-1">
+                    <div className="flex items-start gap-2 flex-wrap">
+                        <h3 className="text-white font-semibold text-[15px] truncate">{item.title}</h3>
+                        {item.year && <span className="text-[#AEAEB2] text-sm">({item.year})</span>}
                     </div>
-                )}
-                {item.status === "watching" && item.progress && (
-                    <p className="text-[#00B4D8] text-xs mt-1">{item.progress}</p>
-                )}
+                    <div className="flex items-center gap-2 mt-1 flex-wrap">
+                        {isOwned && (
+                            <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-[#34C759]/15 text-[#34C759] border border-[#34C759]/30 font-semibold">
+                                <HardDrive className="w-2.5 h-2.5" />
+                                In Library
+                            </span>
+                        )}
+                        {item.genres.slice(0, 2).map((g) => (
+                            <span key={g} className="text-[10px] px-2 py-0.5 rounded-full bg-[#2C2C2E] text-[#AEAEB2] border border-[#3A3A3C]">{g}</span>
+                        ))}
+                        {item.leavingSoon && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FF9F0A]/20 text-[#FF9F0A] border border-[#FF9F0A]/30 font-semibold">
+                                Leaving Soon
+                            </span>
+                        )}
+                    </div>
+                    {uniqueProviders.length > 0 && (
+                        <div className="flex items-center gap-1.5 mt-2">
+                            {uniqueProviders.map((p) => (
+                                <img
+                                    key={p.provider_id}
+                                    src={profileUrl(p.logo_path, "w92")}
+                                    alt={p.provider_name}
+                                    title={`${p.provider_name}${providers?.matchedRegion ? ` (${providers.matchedRegion})` : ""}`}
+                                    className="w-5 h-5 rounded object-cover border border-[#3A3A3C]"
+                                    loading="lazy"
+                                />
+                            ))}
+                        </div>
+                    )}
+                    {item.status === "watching" && item.progress && (
+                        <p className="text-[#00B4D8] text-xs mt-1">{item.progress}</p>
+                    )}
+                </div>
             </div>
 
             {/* Actions */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 justify-end sm:justify-start">
                 <Link to={playHref}>
                     <Button size="sm" className="gap-1 bg-[#E50914] hover:bg-[#B00610] text-white h-8 text-xs">
                         <Play className="w-3 h-3 fill-current" /> {isOwned ? "Play" : "View"}

@@ -10,8 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import Navbar from "@/components/Navbar";
 import MovieCard from "@/components/MovieCard";
 import FilterPanel from "@/components/sections/FilterPanel";
-import { discoverContent } from "@/lib/tmdb";
+import { discoverContent, posterUrl } from "@/lib/tmdb";
 import { normalizeMedia, type StreamVaultMedia } from "@/lib/tmdb-types";
+import { useSettingsStore } from "@/store/settings";
 
 const SORT_OPTIONS = [
     { value: "popularity.desc", label: "Trending" },
@@ -72,6 +73,7 @@ const BrowsePage = () => {
     const sort = params.get("sort") ?? "popularity.desc";
     const type = (params.get("type") as "movie" | "tv") ?? "movie";
     const mediaType: "movie" | "tv" = params.get("type") === "tv" ? "tv" : "movie";
+    const tmdbReadToken = useSettingsStore((s) => s.tmdbReadToken);
     const chips = buildChips(params, genreMap);
 
     // Build discoverContent params from URL search params
@@ -99,7 +101,7 @@ const BrowsePage = () => {
         };
     };
 
-    // Fetch on param change
+    // Fetch on param change or token change
     useEffect(() => {
         let cancelled = false;
         setLoading(true);
@@ -121,7 +123,7 @@ const BrowsePage = () => {
 
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [params.toString()]);
+    }, [params.toString(), tmdbReadToken]);
 
     // Infinite Scroll Observer
     useEffect(() => {
@@ -177,16 +179,21 @@ const BrowsePage = () => {
         setParams(next);
     };
 
-    // Expose genreMap via genres query result — we piggyback here simply
+    // Load genre labels matching active media type (movies vs TV)
     useEffect(() => {
+        let cancelled = false;
         import("@/lib/tmdb").then(({ getGenres }) =>
-            getGenres("movie").then((data) => {
-                const map: Record<number, string> = {};
-                data.genres.forEach((g) => (map[g.id] = g.name));
-                setGenreMap(map);
-            })
+            getGenres(mediaType)
+                .then((data) => {
+                    if (cancelled) return;
+                    const map: Record<number, string> = {};
+                    data.genres.forEach((g) => (map[g.id] = g.name));
+                    setGenreMap(map);
+                })
+                .catch(() => {})
         );
-    }, []);
+        return () => { cancelled = true; };
+    }, [mediaType, tmdbReadToken]);
 
     return (
         <div className="min-h-screen bg-[#0D0D0D]">
@@ -303,7 +310,7 @@ const BrowsePage = () => {
                                     <button
                                         key={chip.key}
                                         onClick={() => removeChip(chip)}
-                                        className="flex items-center gap-1. px-3 py-1 rounded-full bg-[#2C2C2E] border border-[#3A3A3C] text-xs text-[#AEAEB2] hover:border-[#E50914]/60 hover:text-white transition-all group"
+                                        className="flex items-center gap-1 px-3 py-1 rounded-full bg-[#2C2C2E] border border-[#3A3A3C] text-xs text-[#AEAEB2] hover:border-[#E50914]/60 hover:text-white transition-all group"
                                     >
                                         {chip.label}
                                         <X className="w-3 h-3 ml-1 opacity-50 group-hover:opacity-100" />
@@ -349,7 +356,7 @@ const BrowsePage = () => {
                         {!loading && !error && results.length > 0 && view === "grid" && (
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
                                 {results.map((media) => (
-                                    <MovieCard key={media.id} media={media} />
+                                    <MovieCard key={media.id} media={media} fluid />
                                 ))}
                             </div>
                         )}
@@ -364,7 +371,7 @@ const BrowsePage = () => {
                                         className="flex gap-4 p-4 rounded-lg bg-[#1C1C1E] border border-[#3A3A3C] hover:border-[#E50914]/50 transition-colors cursor-pointer active:scale-[0.99]"
                                     >
                                         <img
-                                            src={`https://image.tmdb.org/t/p/w92${media.posterPath}`}
+                                            src={posterUrl(media.posterPath, "w92")}
                                             alt={media.title}
                                             className="w-[60px] aspect-[2/3] object-cover rounded-md shrink-0 bg-[#2C2C2E]"
                                             loading="lazy"

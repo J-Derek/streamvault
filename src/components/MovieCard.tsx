@@ -12,7 +12,17 @@ const statusConfig: Record<string, { label: string; className: string }> = {
   leaving: { label: "Leaving Soon", className: "bg-[#FF9F0A]/20 text-[#FF9F0A]" },
 };
 
-const MovieCard = ({ media, onClick, subtitle }: { media: StreamVaultMedia, onClick?: () => void, subtitle?: string }) => {
+const MovieCard = ({
+  media,
+  onClick,
+  subtitle,
+  fluid = false,
+}: {
+  media: StreamVaultMedia;
+  onClick?: () => void;
+  subtitle?: string;
+  fluid?: boolean;
+}) => {
   const statusData = media.status ? statusConfig[media.status] : null;
   const isDownloaded = useDownloadStore((s) => !!s.offlineLibrary[media.id]);
 
@@ -74,7 +84,12 @@ const MovieCard = ({ media, onClick, subtitle }: { media: StreamVaultMedia, onCl
   }
 
   return (
-    <Link to={`/title/${media.id}?type=${media.mediaType}`} className="group relative flex-shrink-0 w-[160px] md:w-[180px] cursor-pointer block">
+    <Link
+      to={`/title/${media.id}?type=${media.mediaType}`}
+      className={`group relative cursor-pointer block ${
+        fluid ? "w-full" : "flex-shrink-0 w-[140px] sm:w-[160px] md:w-[180px]"
+      }`}
+    >
       {content}
     </Link>
   );

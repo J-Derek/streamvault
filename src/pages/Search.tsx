@@ -68,6 +68,10 @@ const SearchPage = () => {
     // Auto focus
     useEffect(() => {
         inputRef.current?.focus();
+        return () => {
+            if (debounceRef.current) clearTimeout(debounceRef.current);
+            if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current);
+        };
     }, []);
 
     // Load trending on mount for zero state
@@ -206,7 +210,7 @@ const SearchPage = () => {
 
                     {/* Filter tabs — only when there are results */}
                     {query && !loading && results.length > 0 && (
-                        <div className="flex gap-2 mb-6 border-b border-[#3A3A3C] pb-2">
+                        <div className="flex gap-2 mb-6 border-b border-[#3A3A3C] pb-2 overflow-x-auto scrollbar-hide">
                             {(["all", "movie", "tv", "person"] as Tab[]).map((tab) => {
                                 const count =
                                     tab === "all" ? results.length :
@@ -216,7 +220,7 @@ const SearchPage = () => {
                                     <button
                                         key={tab}
                                         onClick={() => setActiveTab(tab)}
-                                        className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${activeTab === tab
+                                        className={`shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-all ${activeTab === tab
                                             ? "bg-[#E50914] text-white"
                                             : "text-[#AEAEB2] hover:text-white hover:bg-[#2C2C2E]"
                                             }`}

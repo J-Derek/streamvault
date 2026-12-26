@@ -449,7 +449,7 @@ const MoodBoardSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
                     ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                             {results.map((media) => (
-                                <MovieCard key={media.id} media={media} />
+                                <MovieCard key={media.id} media={media} fluid />
                             ))}
                         </div>
                     )}
@@ -1075,7 +1075,7 @@ const HiddenGemsSection = () => {
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                         {results.map((media) => (
                             <div key={media.id} className="relative group">
-                                <MovieCard media={media} subtitle="Hidden Gem" />
+                                <MovieCard media={media} subtitle="Hidden Gem" fluid />
                                 
                                 {/* Absolute Gem Label Overlays */}
                                 <div className="absolute top-2 left-2 flex items-center gap-1 bg-[#00B4D8] text-white text-[9px] font-black uppercase px-2 py-0.5 rounded-full pointer-events-none shadow-md">
@@ -1333,7 +1333,7 @@ const ForYouSection = ({ watchlistItems }: { watchlistItems: any[] }) => {
                 ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                         {results.map((media) => (
-                            <MovieCard key={media.id} media={media} />
+                            <MovieCard key={media.id} media={media} fluid />
                         ))}
                     </div>
                 )}
@@ -1585,7 +1585,7 @@ const KeywordsSection = () => {
                 ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                         {results.map((media) => (
-                            <MovieCard key={media.id} media={media} />
+                            <MovieCard key={media.id} media={media} fluid />
                         ))}
                     </div>
                 )}
@@ -1757,7 +1757,7 @@ const TrendingSection = () => {
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                         {results.map((media, i) => (
                             <div key={media.id} className="relative group">
-                                <MovieCard media={media} />
+                                <MovieCard media={media} fluid />
 
                                 {/* Transparent Rank Overlay */}
                                 <div className="absolute -bottom-4 -left-3 text-7xl md:text-8xl font-black text-white/10 pointer-events-none select-none tracking-tighter drop-shadow-xl z-20">

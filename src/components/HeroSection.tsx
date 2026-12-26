@@ -1,14 +1,18 @@
 import { useState, useEffect, useRef } from "react";
-import { Play, Plus, Info, Star, ChevronLeft, ChevronRight } from "lucide-react";
+import { Play, Plus, Check, Info, Star, ChevronLeft, ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { getTrendingMovies, backdropUrl, getGenres } from "@/lib/tmdb";
 import { normalizeMedia } from "@/lib/tmdb-types";
+import { useWatchlist } from "@/store/watchlist";
+import { useToast } from "@/hooks/use-toast";
 
 const HeroSection = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [genreMap, setGenreMap] = useState<Record<number, string>>({});
+  const { addItem, removeItem, isInWatchlist } = useWatchlist();
+  const { toast } = useToast();
 
   const { data: genreData } = useQuery({
     queryKey: ['genres', 'movie'],
@@ -28,7 +32,7 @@ const HeroSection = () => {
     queryFn: getTrendingMovies,
   });
 
-  // Auto-advance every 6 seconds. 
+  // Auto-advance every 6 seconds.
   // Defined at the top level to obey the Rules of Hooks.
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
@@ -44,16 +48,39 @@ const HeroSection = () => {
   }, [data]);
 
   if (isLoading || isError || !data || data.results.length === 0) {
-    return <section className="relative w-full h-[85vh] md:h-[90vh] bg-[#0D0D0D] animate-pulse" />;
+    return <section className="relative w-full min-h-[75vh] h-[82vh] md:h-[90vh] bg-[#0D0D0D] animate-pulse" />;
   }
 
   // Cycle through top 5
   const topResults = data.results.slice(0, 5);
   const currentItem = topResults[currentIndex];
   const media = normalizeMedia(currentItem, 'movie');
+  const inList = isInWatchlist(media.id);
 
   const nextHero = () => setCurrentIndex((prev) => (prev + 1) % topResults.length);
   const prevHero = () => setCurrentIndex((prev) => (prev === 0 ? topResults.length - 1 : prev - 1));
+
+  const handleToggleWatchlist = () => {
+    if (inList) {
+      removeItem(media.id);
+      toast({ title: "Removed from My List", description: media.title });
+    } else {
+      const genres = ((currentItem as { genre_ids?: number[] }).genre_ids ?? [])
+        .map((id) => genreMap[id])
+        .filter(Boolean);
+      addItem({
+        id: media.id,
+        mediaType: media.mediaType,
+        title: media.title,
+        posterPath: media.posterPath,
+        rating: media.rating,
+        year: media.year,
+        genres,
+        contentStatus: media.status,
+      });
+      toast({ title: "Added to My List", description: media.title });
+    }
+  };
 
   // Determine badge colors (mapped from spec)
   const statusColors: Record<string, string> = {
@@ -66,7 +93,7 @@ const HeroSection = () => {
   const badgeClass = media.status ? statusColors[media.status] : null;
 
   return (
-    <section className="relative w-full h-[85vh] md:h-[90vh] overflow-hidden group">
+    <section className="relative w-full min-h-[75vh] h-[82vh] md:h-[90vh] overflow-hidden group">
       <img
         key={media.id}
         src={backdropUrl(media.backdropPath, 'w1280')}
@@ -95,13 +122,13 @@ const HeroSection = () => {
         <ChevronRight className="w-8 h-8" />
       </Button>
 
-      <div className="absolute bottom-0 left-0 right-0 px-4 md:px-12 pb-16 md:pb-24 max-w-[1400px] mx-auto z-10">
-        <div key={currentItem.id} className="max-w-2xl space-y-4 animate-fade-up">
+      <div className="absolute bottom-0 left-0 right-0 px-4 md:px-12 pb-20 md:pb-24 max-w-[1400px] mx-auto z-10">
+        <div key={currentItem.id} className="max-w-2xl space-y-3 md:space-y-4 animate-fade-up">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold tracking-widest uppercase text-[#E50914]">Trending #{currentIndex + 1}</span>
           </div>
 
-          <h1 className="text-4xl md:text-6xl font-black tracking-tight text-white leading-[1.05] text-balance">
+          <h1 className="text-3xl sm:text-4xl md:text-6xl font-black tracking-tight text-white leading-[1.05] text-balance">
             {media.title}
           </h1>
 
@@ -120,7 +147,6 @@ const HeroSection = () => {
           </div>
 
           <div className="flex gap-2 flex-wrap">
-            {/* The cast to any is a quick bypass since TMDBMovie might not include genre_ids here but we know it does */}
             {(currentItem as any).genre_ids?.map((id: number) => {
               if (!genreMap[id]) return null;
               return (
@@ -135,16 +161,25 @@ const HeroSection = () => {
             {currentItem.overview}
           </p>
 
-          <div className="flex items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2">
             <Link to={`/title/${media.id}?type=${media.mediaType}`}>
               <Button size="lg" className="gap-2 bg-[#E50914] text-white hover:bg-[#B00610] border-none">
                 <Play className="w-5 h-5 fill-current" />
                 Play Now
               </Button>
             </Link>
-            <Button variant="outline" size="lg" className="gap-2 bg-[#2C2C2E] border-[#3A3A3C] text-white hover:bg-[#3A3A3C]">
-              <Plus className="w-5 h-5" />
-              My List
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={handleToggleWatchlist}
+              className={`gap-2 ${
+                inList
+                  ? "bg-[#34C759]/15 border-[#34C759]/50 text-[#34C759] hover:bg-[#34C759]/25"
+                  : "bg-[#2C2C2E] border-[#3A3A3C] text-white hover:bg-[#3A3A3C]"
+              }`}
+            >
+              {inList ? <Check className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+              {inList ? "In My List" : "My List"}
             </Button>
             <Link to={`/title/${media.id}?type=${media.mediaType}`}>
               <Button variant="ghost" size="lg" className="gap-2 text-white hover:bg-[#2C2C2E]">
@@ -157,7 +192,7 @@ const HeroSection = () => {
       </div>
 
       {/* Slide dot indicators */}
-      <div className="absolute bottom-6 right-8 z-20 flex items-center gap-2">
+      <div className="absolute bottom-6 right-4 md:right-8 z-20 flex items-center gap-2">
         {topResults.map((_, i) => (
           <button
             key={i}

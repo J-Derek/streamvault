@@ -262,12 +262,12 @@ const WatchlistPage = () => {
                 ) : (
                     <Tabs defaultValue="want">
                         {/* Tab bar */}
-                        <TabsList className="w-full justify-start bg-[#1C1C1E] border-b border-[#3A3A3C] rounded-none px-0 h-auto mb-0">
+                        <TabsList className="w-full justify-start bg-[#1C1C1E] border-b border-[#3A3A3C] rounded-none px-0 h-auto mb-0 overflow-x-auto scrollbar-hide">
                             {STATUS_TABS.map(({ value, label }) => (
                                 <TabsTrigger
                                     key={value}
                                     value={value}
-                                    className="px-4 py-3 rounded-none data-[state=active]:text-white data-[state=active]:border-b-2 data-[state=active]:border-[#E50914] data-[state=inactive]:text-[#AEAEB2] bg-transparent hover:text-white transition-colors text-sm"
+                                    className="shrink-0 px-4 py-3 rounded-none data-[state=active]:text-white data-[state=active]:border-b-2 data-[state=active]:border-[#E50914] data-[state=inactive]:text-[#AEAEB2] bg-transparent hover:text-white transition-colors text-sm"
                                 >
                                     {label} ({items.filter(i => i.status === value).length})
                                 </TabsTrigger>

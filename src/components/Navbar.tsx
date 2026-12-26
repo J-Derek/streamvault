@@ -9,10 +9,10 @@ const navLinks = [
   { label: "Home", href: "/" },
   { label: "Browse", href: "/browse" },
   { label: "Discover", href: "/discover" },
-  { label: "Classics", href: "/archive" },
   { label: "Watchlist", href: "/watchlist" },
   ...(isTauri ? [{ label: "Library", href: "/downloads" }] : []),
   { label: "Preview", href: "/preview" },
+  { label: "Classics", href: "/archive" },
 ];
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -217,8 +217,14 @@ const Navbar = () => {
         </div>
 
         {mobileOpen && (
-          <div className="md:hidden absolute top-16 right-0 w-64 bg-[#1C1C1E] border-l border-[#3A3A3C] shadow-2xl">
-            <div className="flex flex-col p-4 gap-1">
+          <>
+            <div
+              className="fixed inset-0 top-16 bg-black/60 md:hidden z-40"
+              onClick={() => setMobileOpen(false)}
+              aria-hidden="true"
+            />
+            <div className="md:hidden fixed top-16 right-0 w-64 max-h-[calc(100vh-4rem)] overflow-y-auto bg-[#1C1C1E] border-l border-b border-[#3A3A3C] shadow-2xl z-50">
+              <div className="flex flex-col p-4 gap-1">
               {navLinks.map((link) => (
                 <NavLink
                   key={link.label}
@@ -252,6 +258,7 @@ const Navbar = () => {
               </div>
             </div>
           </div>
+          </>
         )}
       </nav>
     </>

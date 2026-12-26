@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { isDesktopTauri, isTauri, openExternalPlayer } from "@/lib/platform";
-import { getTVSeasonDetails, hasTmdbToken } from "@/lib/tmdb";
+import { getTVSeasonDetails, hasTmdbToken, posterUrl } from "@/lib/tmdb";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -721,7 +721,7 @@ const DownloadsPage = () => {
                                                 className="flex items-center gap-4 p-3 rounded-xl bg-[#1C1C1E] border border-[#3A3A3C] hover:border-[#E50914]/50 cursor-pointer transition-colors"
                                             >
                                                 <img
-                                                    src={`https://image.tmdb.org/t/p/w92${task.media.posterPath}`}
+                                                    src={posterUrl(task.media.posterPath, "w92")}
                                                     alt={task.media.title}
                                                     className="w-[48px] aspect-[2/3] object-cover rounded-md shrink-0"
                                                 />

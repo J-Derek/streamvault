@@ -471,9 +471,9 @@ const TitleDetailPage = () => {
             {/* TAB BAR */}
             <div className="max-w-[1200px] mx-auto px-4 md:px-8">
                 <Tabs defaultValue={mediaType === "tv" ? "episodes" : "overview"} className="mt-0">
-                    <TabsList className="w-full justify-start bg-[#1C1C1E] border-b border-[#3A3A3C] rounded-none px-0 h-auto sticky top-16 z-20">
+                    <TabsList className="w-full justify-start bg-[#1C1C1E] border-b border-[#3A3A3C] rounded-none px-0 h-auto sticky top-16 z-20 overflow-x-auto scrollbar-hide">
                         {[...(mediaType === "tv" ? ["episodes"] : []), "overview", "cast", "similar", "reviews"].map((tab) => (
-                            <TabsTrigger key={tab} value={tab} className="capitalize px-6 py-3 rounded-none data-[state=active]:text-white data-[state=active]:border-b-2 data-[state=active]:border-[#E50914] data-[state=inactive]:text-[#AEAEB2] bg-transparent hover:text-white transition-colors">
+                            <TabsTrigger key={tab} value={tab} className="shrink-0 capitalize px-5 sm:px-6 py-3 rounded-none data-[state=active]:text-white data-[state=active]:border-b-2 data-[state=active]:border-[#E50914] data-[state=inactive]:text-[#AEAEB2] bg-transparent hover:text-white transition-colors">
                                 {tab === "cast" ? "Cast & Crew" : tab.charAt(0).toUpperCase() + tab.slice(1)}
                             </TabsTrigger>
                         ))}
