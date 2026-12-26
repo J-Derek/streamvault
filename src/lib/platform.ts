@@ -6,13 +6,22 @@ export const isTauri = !!(
         ("__TAURI_INTERNALS__" in window || "__TAURI__" in window || "isTauri" in window))
 );
 
+export const isAndroid =
+    typeof navigator !== "undefined" &&
+    ((typeof import.meta !== "undefined" &&
+        import.meta.env &&
+        import.meta.env.TAURI_ENV_PLATFORM === "android") ||
+        /android/i.test(navigator.userAgent));
+
+export const isDesktopTauri = isTauri && !isAndroid;
+
 export async function openExternalPlayer(
     id: number,
     filePath?: string | null,
     overridePlayer?: PreferredExternalPlayer,
     overrideCustomPath?: string
 ): Promise<void> {
-    if (!isTauri) {
+    if (!isDesktopTauri) {
         throw new Error("External players are only available in the desktop app.");
     }
 

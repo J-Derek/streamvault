@@ -15,7 +15,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useSettingsStore, type PreferredExternalPlayer } from '@/store/settings';
 import { buildLocalMediaUrl, ensureProxyConfig } from '@/lib/downloads/manager';
-import { isTauri, openExternalPlayer as launchExternalPlayer } from '@/lib/platform';
+import { isDesktopTauri, openExternalPlayer as launchExternalPlayer } from '@/lib/platform';
 import { useToast } from '@/hooks/use-toast';
 
 interface ExternalSubtitleTrack {
@@ -118,7 +118,7 @@ export default function VideoPlayer({
     }, []);
 
     const openExternalPlayer = async (playerType: PreferredExternalPlayer, customPath?: string) => {
-        if (!isTauri || isRemoteStream) return;
+        if (!isDesktopTauri || isRemoteStream) return;
         try {
             await launchExternalPlayer(mediaId, filePath || null, playerType, customPath);
             toast({
@@ -155,7 +155,7 @@ export default function VideoPlayer({
 
     // Subtitle discovery for local files
     useEffect(() => {
-        if (!filePath || !isTauri || isRemoteStream) {
+        if (!filePath || !isDesktopTauri || isRemoteStream) {
             setSubtitles([]);
             return;
         }
@@ -317,7 +317,7 @@ export default function VideoPlayer({
     }, [isDragging]);
 
     const toggleFullscreen = useCallback(async () => {
-        if (isTauri) {
+        if (isDesktopTauri) {
             try {
                 const { getCurrentWindow } = await import('@tauri-apps/api/window');
                 const appWindow = getCurrentWindow();
@@ -355,7 +355,7 @@ export default function VideoPlayer({
         let unlisten: (() => void) | null = null;
 
         const updateStates = async () => {
-            if (isTauri) {
+            if (isDesktopTauri) {
                 try {
                     const { getCurrentWindow } = await import('@tauri-apps/api/window');
                     const appWindow = getCurrentWindow();
@@ -381,7 +381,7 @@ export default function VideoPlayer({
             document.body.classList.toggle('is-fullscreen', isFS);
         };
 
-        if (isTauri) {
+        if (isDesktopTauri) {
             const setupListener = async () => {
                 try {
                     const { getCurrentWindow } = await import('@tauri-apps/api/window');
@@ -487,6 +487,7 @@ export default function VideoPlayer({
 
     if (playbackFailed) {
         if (isRemoteStream) {
+            const isDeviceVideo = Boolean(filePath?.startsWith("device:"));
             return (
                 <div className="flex flex-col items-center justify-center text-center p-8 gap-6 w-full h-full bg-[#0D0D0D]">
                     <div className="p-4 rounded-full bg-red-500/10 border border-red-500/20">
@@ -494,17 +495,23 @@ export default function VideoPlayer({
                     </div>
                     <div>
                         <h2 className="text-white text-2xl font-black tracking-tight mb-2">
-                            Stream Unavailable
+                            {isDeviceVideo ? "Could Not Play Device Video" : "Stream Unavailable"}
                         </h2>
                         <p className="text-[#AEAEB2] text-sm max-w-md mx-auto">
-                            The built-in player could not load this stream. Check your connection or try another title.
+                            {isDeviceVideo
+                                ? "This video format or codec is not supported by your device WebView. Try an MP4 or WebM file."
+                                : "The built-in player could not load this stream. Check your connection or try another title."}
                         </p>
                     </div>
                     <Button
-                        onClick={() => navigate('/archive')}
-                        className="bg-[#34C759] hover:bg-[#28a745] text-black font-bold rounded-full px-6"
+                        onClick={() => navigate(isDeviceVideo ? '/downloads' : '/archive')}
+                        className={
+                            isDeviceVideo
+                                ? "bg-[#E50914] hover:bg-[#B00610] text-white font-bold rounded-full px-6"
+                                : "bg-[#34C759] hover:bg-[#28a745] text-black font-bold rounded-full px-6"
+                        }
                     >
-                        Back to Classics
+                        {isDeviceVideo ? "Back to Library" : "Back to Classics"}
                     </Button>
                 </div>
             );
@@ -524,7 +531,7 @@ export default function VideoPlayer({
                     </p>
                 </div>
 
-                {isTauri && (
+                {isDesktopTauri && (
                     <div className="flex flex-col gap-3 w-full max-w-sm">
                         <Button
                             onClick={() => openExternalPlayer('vlc')}
@@ -795,7 +802,7 @@ export default function VideoPlayer({
                                 {playbackRate}x
                             </button>
 
-                            {isTauri && !isRemoteStream && (
+                            {isDesktopTauri && !isRemoteStream && (
                                 <button
                                     onClick={() => {
                                         if (preferredExternalPlayer !== 'custom' || customPlayerPath) {

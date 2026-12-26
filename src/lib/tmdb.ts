@@ -7,6 +7,7 @@ import type {
     TMDBWatchProviders,
     TMDBProvider,
 } from './tmdb-types';
+import { useSettingsStore } from '@/store/settings';
 
 const BASE_URL = 'https://api.themoviedb.org/3';
 const IMG_BASE = 'https://image.tmdb.org/t/p';
@@ -24,6 +25,18 @@ export const profileUrl = (path: string | null, size = 'w185') =>
 // Simple in-memory cache to avoid duplicate requests in same session
 const cache = new Map<string, unknown>();
 
+export const getTmdbReadToken = (): string => {
+    const saved = useSettingsStore.getState().tmdbReadToken?.trim();
+    if (saved) return saved;
+    return import.meta.env.VITE_TMDB_READ_TOKEN || '';
+};
+
+export const hasTmdbToken = (): boolean => Boolean(getTmdbReadToken());
+
+export const clearTmdbCache = (): void => {
+    cache.clear();
+};
+
 async function tmdbFetch<T>(
     endpoint: string,
     params: Record<string, string> = {}
@@ -36,9 +49,9 @@ async function tmdbFetch<T>(
         return cache.get(cacheKey) as T;
     }
 
-    const token = import.meta.env.VITE_TMDB_READ_TOKEN;
+    const token = getTmdbReadToken();
     if (!token) {
-        throw new Error('VITE_TMDB_READ_TOKEN is not set in .env.local');
+        throw new Error('TMDB Read Access Token is not set. Add it in Settings or .env.local.');
     }
 
     const res = await fetch(url.toString(), {

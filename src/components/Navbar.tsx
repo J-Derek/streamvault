@@ -3,7 +3,7 @@ import { Menu, X, Settings, Maximize2, Minimize2 } from "lucide-react";
 import { NavLink, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import SearchOverlay from "@/components/layout/SearchOverlay";
-import { isTauri } from "@/lib/platform";
+import { isAndroid, isDesktopTauri, isTauri } from "@/lib/platform";
 
 const navLinks = [
   { label: "Home", href: "/" },
@@ -30,7 +30,7 @@ const Navbar = () => {
     let unlisten: (() => void) | null = null;
 
     const updateStates = async () => {
-      if (isTauri) {
+      if (isDesktopTauri) {
         try {
           const { getCurrentWindow } = await import("@tauri-apps/api/window");
           const appWindow = getCurrentWindow();
@@ -56,7 +56,7 @@ const Navbar = () => {
       setIsFullscreen(!!document.fullscreenElement);
     };
 
-    if (isTauri) {
+    if (isDesktopTauri) {
       const setupFullscreenSync = async () => {
         try {
           const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -86,7 +86,7 @@ const Navbar = () => {
   }, []);
 
   const toggleGlobalFullscreen = async () => {
-    if (isTauri) {
+    if (isDesktopTauri) {
       try {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         const appWindow = getCurrentWindow();
@@ -170,14 +170,16 @@ const Navbar = () => {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={toggleGlobalFullscreen}
-              className="flex items-center justify-center w-9 h-9 rounded-md text-[#AEAEB2] hover:text-white hover:bg-[#2C2C2E] transition-colors"
-              title="Toggle Fullscreen"
-              aria-label="Toggle Fullscreen"
-            >
-              {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
-            </button>
+            {!isAndroid && (
+              <button
+                onClick={toggleGlobalFullscreen}
+                className="flex items-center justify-center w-9 h-9 rounded-md text-[#AEAEB2] hover:text-white hover:bg-[#2C2C2E] transition-colors"
+                title="Toggle Fullscreen"
+                aria-label="Toggle Fullscreen"
+              >
+                {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+              </button>
+            )}
 
             <Link
               to="/settings"

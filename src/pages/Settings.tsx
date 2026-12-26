@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, FolderOpen, FolderPlus, Trash2, Loader2, Globe } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, FolderOpen, FolderPlus, Trash2, Loader2, Globe, KeyRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import { useSettingsStore, WATCH_REGIONS, type PreferredExternalPlayer, type WatchRegionCode } from "@/store/settings";
-import { isTauri } from "@/lib/platform";
+import { isDesktopTauri } from "@/lib/platform";
 import { scanAndSyncLibrary } from "@/lib/downloads/manager";
+import { clearTmdbCache, hasTmdbToken } from "@/lib/tmdb";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,22 +25,32 @@ interface LibraryFoldersResponse {
 
 const SettingsPage = () => {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
     const { toast } = useToast();
     const {
         preferredExternalPlayer,
         customPlayerPath,
         watchRegion,
+        tmdbReadToken,
         setPreferredExternalPlayer,
         setCustomPlayerPath,
         setWatchRegion,
+        setTmdbReadToken,
     } = useSettingsStore();
 
     const [defaultFolder, setDefaultFolder] = useState<string>("");
     const [extraFolders, setExtraFolders] = useState<string[]>([]);
     const [folderBusy, setFolderBusy] = useState(false);
+    const [tokenInput, setTokenInput] = useState(tmdbReadToken);
+
+    const tokenConfigured = hasTmdbToken();
 
     useEffect(() => {
-        if (!isTauri) return;
+        setTokenInput(tmdbReadToken);
+    }, [tmdbReadToken]);
+
+    useEffect(() => {
+        if (!isDesktopTauri) return;
         let cancelled = false;
         const loadFolders = async () => {
             try {
@@ -59,7 +71,7 @@ const SettingsPage = () => {
     }, []);
 
     const handleBrowseCustomPath = async () => {
-        if (!isTauri) return;
+        if (!isDesktopTauri) return;
         try {
             const { invoke } = await import("@tauri-apps/api/core");
             const result = await invoke<string | null>("browse_custom_player");
@@ -73,7 +85,7 @@ const SettingsPage = () => {
     };
 
     const handleAddFolder = async () => {
-        if (!isTauri) return;
+        if (!isDesktopTauri) return;
         setFolderBusy(true);
         try {
             const { invoke } = await import("@tauri-apps/api/core");
@@ -95,7 +107,7 @@ const SettingsPage = () => {
     };
 
     const handleRemoveFolder = async (folderPath: string) => {
-        if (!isTauri) return;
+        if (!isDesktopTauri) return;
         setFolderBusy(true);
         try {
             const { invoke } = await import("@tauri-apps/api/core");
@@ -114,6 +126,30 @@ const SettingsPage = () => {
         }
     };
 
+    const handleSaveToken = () => {
+        const trimmed = tokenInput.trim();
+        setTmdbReadToken(trimmed);
+        clearTmdbCache();
+        queryClient.invalidateQueries();
+        toast({
+            title: trimmed ? "TMDB token saved" : "TMDB token cleared",
+            description: trimmed
+                ? "Discovery, search, and legal watch providers are now enabled on this device."
+                : "Your saved token has been removed from this device.",
+        });
+    };
+
+    const handleClearToken = () => {
+        setTokenInput("");
+        setTmdbReadToken("");
+        clearTmdbCache();
+        queryClient.invalidateQueries();
+        toast({
+            title: "TMDB token cleared",
+            description: "Removed the saved TMDB token from this device.",
+        });
+    };
+
     return (
         <div className="min-h-screen bg-[#0D0D0D] text-white">
             <Navbar />
@@ -127,10 +163,62 @@ const SettingsPage = () => {
                 </button>
 
                 <h1 className="text-3xl font-black tracking-tight mb-2">Settings</h1>
-                <p className="text-[#AEAEB2] text-sm mb-10">Configure library folders, legal watch region, and playback preferences</p>
+                <p className="text-[#AEAEB2] text-sm mb-10">
+                    {isDesktopTauri
+                        ? "Configure library folders, TMDB token, legal watch region, and playback preferences"
+                        : "Configure your TMDB token and legal watch region on this device"}
+                </p>
 
-                {/* Library Folders (Tauri only) */}
-                {isTauri && (
+                {/* TMDB Read Access Token */}
+                <section className="mb-10">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                        <h2 className="text-sm font-black uppercase tracking-widest text-[#AEAEB2] flex items-center gap-2">
+                            <KeyRound className="w-4 h-4" />
+                            TMDB Read Access Token
+                        </h2>
+                        {tokenConfigured && (
+                            <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#34C759]/15 text-[#34C759] border border-[#34C759]/30">
+                                Configured
+                            </span>
+                        )}
+                    </div>
+                    <p className="text-[#636366] text-xs mb-3 leading-relaxed">
+                        Optional. Saved strictly on this device in local storage and never baked into the app. Unlocks Home, Browse, Discover, Search, and Where to Watch. Classics and local video playback work without it.
+                    </p>
+                    <div className="space-y-3">
+                        <input
+                            type="password"
+                            value={tokenInput}
+                            onChange={(e) => setTokenInput(e.target.value)}
+                            placeholder="Paste your TMDB v4 Read Access Token..."
+                            autoComplete="off"
+                            spellCheck={false}
+                            className="w-full h-10 px-3 rounded-lg bg-[#1C1C1E] border border-[#3A3A3C] text-xs font-mono text-white placeholder:text-[#636366] focus:outline-none focus:border-[#E50914]"
+                        />
+                        <div className="flex items-center gap-2">
+                            <Button
+                                size="sm"
+                                onClick={handleSaveToken}
+                                className="bg-[#E50914] hover:bg-[#B00610] text-white font-semibold h-9 px-4"
+                            >
+                                Save Token
+                            </Button>
+                            {(tmdbReadToken || tokenInput) && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handleClearToken}
+                                    className="bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5 h-9 px-4"
+                                >
+                                    Clear
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                </section>
+
+                {/* Library Folders (Desktop Tauri only) */}
+                {isDesktopTauri && (
                     <section className="mb-10">
                         <div className="flex items-center justify-between gap-3 mb-3">
                             <div>
@@ -218,66 +306,68 @@ const SettingsPage = () => {
                     </Select>
                 </section>
 
-                {/* Playback Settings */}
-                <section className="mb-8">
-                    <h2 className="text-sm font-black uppercase tracking-widest text-[#AEAEB2] mb-3">
-                        Offline Playback Fallback
-                    </h2>
-                    <p className="text-[#636366] text-xs mb-4">
-                        Choose which external media player to use when the built-in player cannot decode a file, or when launching externally.
-                    </p>
-                    <div className="space-y-2">
-                        {PLAYBACK_OPTIONS.map((opt) => (
-                            <button
-                                key={opt.value}
-                                onClick={() => {
-                                    setPreferredExternalPlayer(opt.value);
-                                    if (opt.value === "custom" && !customPlayerPath) {
-                                        handleBrowseCustomPath();
-                                    }
-                                }}
-                                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border transition-all text-left ${
-                                    preferredExternalPlayer === opt.value
-                                        ? "bg-[#E50914]/10 border-[#E50914]/50 text-white"
-                                        : "bg-[#1C1C1E] border-[#3A3A3C] text-[#AEAEB2] hover:border-[#636366]"
-                                }`}
-                            >
-                                <div
-                                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                                        preferredExternalPlayer === opt.value ? "border-[#E50914]" : "border-[#636366]"
+                {/* Playback Settings (Desktop Tauri only) */}
+                {isDesktopTauri && (
+                    <section className="mb-8">
+                        <h2 className="text-sm font-black uppercase tracking-widest text-[#AEAEB2] mb-3">
+                            Offline Playback Fallback
+                        </h2>
+                        <p className="text-[#636366] text-xs mb-4">
+                            Choose which external media player to use when the built-in player cannot decode a file, or when launching externally.
+                        </p>
+                        <div className="space-y-2">
+                            {PLAYBACK_OPTIONS.map((opt) => (
+                                <button
+                                    key={opt.value}
+                                    onClick={() => {
+                                        setPreferredExternalPlayer(opt.value);
+                                        if (opt.value === "custom" && !customPlayerPath) {
+                                            handleBrowseCustomPath();
+                                        }
+                                    }}
+                                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border transition-all text-left ${
+                                        preferredExternalPlayer === opt.value
+                                            ? "bg-[#E50914]/10 border-[#E50914]/50 text-white"
+                                            : "bg-[#1C1C1E] border-[#3A3A3C] text-[#AEAEB2] hover:border-[#636366]"
                                     }`}
                                 >
-                                    {preferredExternalPlayer === opt.value && (
-                                        <div className="w-2 h-2 rounded-full bg-[#E50914]" />
-                                    )}
-                                </div>
-                                <div>
-                                    <p className="text-sm font-medium">{opt.label}</p>
-                                    <p className="text-[10px] text-[#636366] mt-0.5">{opt.desc}</p>
-                                </div>
-                            </button>
-                        ))}
-                    </div>
-
-                    {preferredExternalPlayer === "custom" && (
-                        <div className="mt-3 p-3 rounded-xl bg-[#1C1C1E] border border-[#3A3A3C] flex items-center justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                                <p className="text-[10px] font-semibold text-[#AEAEB2] uppercase tracking-wider mb-1">
-                                    Executable Path
-                                </p>
-                                <p className="text-xs font-mono text-[#636366] truncate">
-                                    {customPlayerPath || "No path selected yet..."}
-                                </p>
-                            </div>
-                            <button
-                                onClick={handleBrowseCustomPath}
-                                className="shrink-0 px-3 py-1.5 rounded-md bg-[#2C2C2E] hover:bg-[#3A3A3C] text-xs font-bold text-white transition-colors border border-[#3A3A3C]"
-                            >
-                                Browse
-                            </button>
+                                    <div
+                                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                            preferredExternalPlayer === opt.value ? "border-[#E50914]" : "border-[#636366]"
+                                        }`}
+                                    >
+                                        {preferredExternalPlayer === opt.value && (
+                                            <div className="w-2 h-2 rounded-full bg-[#E50914]" />
+                                        )}
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-medium">{opt.label}</p>
+                                        <p className="text-[10px] text-[#636366] mt-0.5">{opt.desc}</p>
+                                    </div>
+                                </button>
+                            ))}
                         </div>
-                    )}
-                </section>
+
+                        {preferredExternalPlayer === "custom" && (
+                            <div className="mt-3 p-3 rounded-xl bg-[#1C1C1E] border border-[#3A3A3C] flex items-center justify-between gap-3">
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-[10px] font-semibold text-[#AEAEB2] uppercase tracking-wider mb-1">
+                                        Executable Path
+                                    </p>
+                                    <p className="text-xs font-mono text-[#636366] truncate">
+                                        {customPlayerPath || "No path selected yet..."}
+                                    </p>
+                                </div>
+                                <button
+                                    onClick={handleBrowseCustomPath}
+                                    className="shrink-0 px-3 py-1.5 rounded-md bg-[#2C2C2E] hover:bg-[#3A3A3C] text-xs font-bold text-white transition-colors border border-[#3A3A3C]"
+                                >
+                                    Browse
+                                </button>
+                            </div>
+                        )}
+                    </section>
+                )}
             </div>
         </div>
     );

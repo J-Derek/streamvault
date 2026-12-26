@@ -121,7 +121,8 @@ const WatchlistPage = () => {
         }
 
         setImporting(true);
-        const hasToken = !!import.meta.env.VITE_TMDB_READ_TOKEN;
+        const { hasTmdbToken } = await import("@/lib/tmdb");
+        const hasToken = hasTmdbToken();
         let importedCount = 0;
         let skippedExisting = 0;
 

@@ -15,7 +15,7 @@ import { useWatchlist, type WatchStatus } from "@/store/watchlist";
 import EpisodeList from "@/components/title/EpisodeList";
 import { useDownloadStore } from "@/store/downloads";
 import { useSettingsStore } from "@/store/settings";
-import { isTauri, openExternalPlayer } from "@/lib/platform";
+import { isDesktopTauri, openExternalPlayer } from "@/lib/platform";
 import { findPublicDomainMatch } from "@/lib/providers/internet-archive";
 
 // ──────────────────── helpers ────────────────────
@@ -328,7 +328,7 @@ const TitleDetailPage = () => {
                                             Play Offline {mediaType === "tv" ? `S${selectedSeason}:E${selectedEpisode}` : ""}
                                         </Button>
                                     </Link>
-                                    {isTauri && (
+                                    {isDesktopTauri && (
                                         <Button
                                             variant="outline"
                                             onClick={handleOpenExternal}

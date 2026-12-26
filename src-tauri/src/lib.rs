@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -83,11 +84,18 @@ fn constant_time_eq(a: &str, b: &str) -> bool {
 }
 
 fn get_streamvault_dir(app: &AppHandle) -> PathBuf {
-    let base = app
-        .path()
-        .download_dir()
-        .unwrap_or_else(|_| app.path().app_data_dir().unwrap_or_default());
-    base.join("StreamVault")
+    #[cfg(target_os = "android")]
+    {
+        app.path().app_data_dir().unwrap_or_default().join("StreamVault")
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let base = app
+            .path()
+            .download_dir()
+            .unwrap_or_else(|_| app.path().app_data_dir().unwrap_or_default());
+        base.join("StreamVault")
+    }
 }
 
 /// Ensures `target` exists and resolves inside `allowed_root` (component-wise).
@@ -468,6 +476,11 @@ async fn browse_library_folder() -> Result<Option<String>, String> {
         }
         Ok(None)
     }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        Err("Folder picker is not available on mobile devices.".to_string())
+    }
 }
 
 #[tauri::command]
@@ -648,8 +661,14 @@ async fn browse_custom_player() -> Result<Option<String>, String> {
         }
         Ok(None)
     }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        Err("Custom external players are only available on desktop.".to_string())
+    }
 }
 
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 fn find_vlc() -> Option<String> {
     #[cfg(target_os = "windows")]
     {
@@ -708,6 +727,7 @@ fn find_vlc() -> Option<String> {
     None
 }
 
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 fn find_mpv() -> Option<String> {
     #[cfg(target_os = "windows")]
     {
@@ -962,6 +982,13 @@ async fn open_in_external_player(
         }
     }
 
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        let _ = (path_to_open, player_str);
+        return Err("External media players are only available on desktop.".to_string());
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
     Ok(())
 }
 
@@ -1414,7 +1441,7 @@ pub fn run() {
     let nav_plugin = tauri::plugin::Builder::<tauri::Wry, ()>::new("navigation")
         .on_navigation(|_window, url| {
             let host = url.host_str().unwrap_or("");
-            if host == "localhost" || host == "127.0.0.1" || url.scheme() == "tauri" {
+            if host == "localhost" || host == "127.0.0.1" || host == "tauri.localhost" || url.scheme() == "tauri" {
                 return true;
             }
 

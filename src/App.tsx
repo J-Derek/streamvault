@@ -7,7 +7,7 @@ import CinematicLoader from "@/components/ui/CinematicLoader";
 import SplashScreen from "@/components/layout/SplashScreen";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { initDownloadManager } from "./lib/downloads/manager.ts";
-import { isTauri } from "./lib/platform";
+import { isDesktopTauri } from "./lib/platform";
 import { useWatchlist } from "./store/watchlist";
 import { useDownloadStore } from "./store/downloads";
 
@@ -29,7 +29,7 @@ const queryClient = new QueryClient();
 
 const MainLayout = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
-    if (!isTauri) return;
+    if (!isDesktopTauri) return;
 
     let unlistenResize: (() => void) | null = null;
 
@@ -98,7 +98,7 @@ const App = () => {
     const handleGlobalF11 = async (e: KeyboardEvent) => {
       if (e.key !== "F11") return;
       e.preventDefault();
-      if (isTauri) {
+      if (isDesktopTauri) {
         try {
           const { getCurrentWindow } = await import("@tauri-apps/api/window");
           const appWindow = getCurrentWindow();

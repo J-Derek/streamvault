@@ -22,9 +22,11 @@ interface SettingsState {
     preferredExternalPlayer: PreferredExternalPlayer;
     customPlayerPath: string;
     watchRegion: WatchRegionCode;
+    tmdbReadToken: string;
     setPreferredExternalPlayer: (p: PreferredExternalPlayer) => void;
     setCustomPlayerPath: (path: string) => void;
     setWatchRegion: (region: WatchRegionCode) => void;
+    setTmdbReadToken: (token: string) => void;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -33,9 +35,11 @@ export const useSettingsStore = create<SettingsState>()(
             preferredExternalPlayer: 'system',
             customPlayerPath: '',
             watchRegion: 'KE',
+            tmdbReadToken: '',
             setPreferredExternalPlayer: (preferredExternalPlayer) => set({ preferredExternalPlayer }),
             setCustomPlayerPath: (customPlayerPath) => set({ customPlayerPath }),
             setWatchRegion: (watchRegion) => set({ watchRegion }),
+            setTmdbReadToken: (tmdbReadToken) => set({ tmdbReadToken }),
         }),
         {
             name: 'streamvault-settings',

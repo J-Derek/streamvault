@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Compass, HardDrive, PlayCircle, Film } from "lucide-react";
-import { useSettingsStore, type PreferredExternalPlayer } from "@/store/settings";
+import { Compass, HardDrive, PlayCircle, Film, Globe } from "lucide-react";
+import { useSettingsStore, WATCH_REGIONS, type PreferredExternalPlayer, type WatchRegionCode } from "@/store/settings";
+import { isAndroid } from "@/lib/platform";
 
 interface OnboardingProps {
     onComplete: () => void;
@@ -11,7 +12,7 @@ const Onboarding = ({ onComplete }: OnboardingProps) => {
     const [currentSlide, setCurrentSlide] = useState(0);
     const [direction, setDirection] = useState(1);
 
-    const { preferredExternalPlayer, setPreferredExternalPlayer } = useSettingsStore();
+    const { preferredExternalPlayer, setPreferredExternalPlayer, watchRegion, setWatchRegion } = useSettingsStore();
 
     const handleNext = () => {
         if (currentSlide < 2) {
@@ -54,7 +55,7 @@ const Onboarding = ({ onComplete }: OnboardingProps) => {
     };
 
     return (
-        <div className="h-screen w-screen bg-[#0D0D0D] text-white flex flex-col justify-between overflow-hidden relative font-sans">
+        <div className="min-h-screen w-full bg-[#0D0D0D] text-white flex flex-col justify-between overflow-x-hidden overflow-y-auto relative font-sans">
             <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-[#E50914]/5 blur-[120px] pointer-events-none" />
             <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-red-600/5 blur-[120px] pointer-events-none" />
 
@@ -72,7 +73,7 @@ const Onboarding = ({ onComplete }: OnboardingProps) => {
                 </div>
             </div>
 
-            <div className="flex-1 flex items-center justify-center px-6 md:px-12 max-w-4xl mx-auto w-full z-10 relative">
+            <div className="flex-1 flex items-center justify-center px-6 md:px-12 py-6 max-w-4xl mx-auto w-full z-10 relative">
                 <AnimatePresence initial={false} custom={direction} mode="wait">
                     <motion.div
                         key={currentSlide}
@@ -102,7 +103,7 @@ const Onboarding = ({ onComplete }: OnboardingProps) => {
                                     </p>
                                 </div>
                                 <p className="text-sm md:text-base text-[#AEAEB2] leading-relaxed max-w-md mx-auto">
-                                    StreamVault brings together your owned video files, clean metadata, resume watching, watchlist tracking, and legal streaming availability in one fast, lightweight desktop app.
+                                    StreamVault brings together your owned video files, free public-domain classics, resume watching, watchlist tracking, and legal streaming availability in one fast, lightweight app.
                                 </p>
                             </div>
                         )}
@@ -123,9 +124,11 @@ const Onboarding = ({ onComplete }: OnboardingProps) => {
                                             <HardDrive className="w-5 h-5" />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <h3 className="text-base font-bold text-white">Local Library Scan</h3>
+                                            <h3 className="text-base font-bold text-white">Local Playback</h3>
                                             <p className="text-xs text-[#AEAEB2] leading-relaxed">
-                                                Drop films or episodes you own into your StreamVault folder and scan them for instant posters, episode grouping, and offline playback.
+                                                {isAndroid
+                                                    ? "Pick any video stored on your phone from Library to play it offline with automatic resume."
+                                                    : "Drop films or episodes you own into your StreamVault folder and scan them for instant posters and offline playback."}
                                             </p>
                                         </div>
                                     </motion.div>
@@ -138,9 +141,9 @@ const Onboarding = ({ onComplete }: OnboardingProps) => {
                                             <PlayCircle className="w-5 h-5" />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <h3 className="text-base font-bold text-white">Reliable Offline Player</h3>
+                                            <h3 className="text-base font-bold text-white">Free Classics</h3>
                                             <p className="text-xs text-[#AEAEB2] leading-relaxed">
-                                                Play MP4 and WebM files right in the app with automatic resume and subtitles, or hand off MKV files cleanly to VLC or MPV.
+                                                Stream legal public-domain films from Internet Archive right inside StreamVault with zero extra setup.
                                             </p>
                                         </div>
                                     </motion.div>
@@ -155,7 +158,7 @@ const Onboarding = ({ onComplete }: OnboardingProps) => {
                                         <div className="space-y-1.5">
                                             <h3 className="text-base font-bold text-white">Discover &amp; Watchlist</h3>
                                             <p className="text-xs text-[#AEAEB2] leading-relaxed">
-                                                Browse TMDB metadata, track what you want to watch, and see where titles stream, rent, or buy legally in your region.
+                                                Import Pickd JSON watchlists, add your TMDB token in Settings if you like, and see where titles stream legally.
                                             </p>
                                         </div>
                                     </motion.div>
@@ -163,7 +166,42 @@ const Onboarding = ({ onComplete }: OnboardingProps) => {
                             </div>
                         )}
 
-                        {currentSlide === 2 && (
+                        {currentSlide === 2 && isAndroid && (
+                            <div className="w-full max-w-xl space-y-6">
+                                <div className="space-y-2">
+                                    <div className="w-12 h-12 rounded-2xl bg-[#00B4D8]/15 text-[#00B4D8] flex items-center justify-center mx-auto mb-2">
+                                        <Globe className="w-6 h-6" />
+                                    </div>
+                                    <h2 className="text-3xl font-black tracking-tight">Choose Your Region</h2>
+                                    <p className="text-[#AEAEB2] text-sm">Used to show where movies and shows stream legally</p>
+                                </div>
+
+                                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-left">
+                                    {WATCH_REGIONS.map((region) => (
+                                        <button
+                                            key={region.code}
+                                            onClick={() => setWatchRegion(region.code as WatchRegionCode)}
+                                            className={`py-3 px-3 rounded-xl border text-center transition-all cursor-pointer ${
+                                                watchRegion === region.code
+                                                    ? "bg-[#E50914]/15 border-[#E50914] text-white"
+                                                    : "bg-[#1C1C1E] border-white/5 text-[#AEAEB2] hover:bg-[#2C2C2E]"
+                                            }`}
+                                        >
+                                            <span className="font-bold text-xs block">{region.code}</span>
+                                            <span className="text-[10px] opacity-80 leading-tight block truncate">
+                                                {region.label.replace(/\s*\([A-Z]+\)$/, "")}
+                                            </span>
+                                        </button>
+                                    ))}
+                                </div>
+
+                                <p className="text-[11px] text-[#636366] font-medium italic">
+                                    You can change this and add an optional TMDB Read Token anytime in Settings.
+                                </p>
+                            </div>
+                        )}
+
+                        {currentSlide === 2 && !isAndroid && (
                             <div className="w-full max-w-xl space-y-8">
                                 <div className="space-y-2">
                                     <h2 className="text-3xl font-black tracking-tight">Choose Your Fallback Player</h2>

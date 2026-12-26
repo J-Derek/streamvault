@@ -108,8 +108,9 @@ export async function scanAndSyncLibrary(): Promise<void> {
         const { invoke } = await import("@tauri-apps/api/core");
         const scannedFiles: ScannedFile[] = await invoke("scan_local_library");
 
-        const hasTmdbToken = !!import.meta.env.VITE_TMDB_READ_TOKEN;
-        if (hasTmdbToken) {
+        const { hasTmdbToken } = await import("@/lib/tmdb");
+        const hasToken = hasTmdbToken();
+        if (hasToken) {
             const { searchMovies, searchTVShows } = await import("@/lib/tmdb");
 
             for (const file of scannedFiles) {

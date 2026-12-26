@@ -1,17 +1,18 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Navbar from "@/components/Navbar";
 import { useDownloadStore, type DownloadTask } from "@/store/downloads";
 import { scanAndSyncLibrary } from "@/lib/downloads/manager";
+import { registerLocalFile } from "@/lib/downloads/local-session";
 import MovieCard from "@/components/MovieCard";
 import {
     HardDrive, Trash2, ChevronLeft, ChevronDown, ChevronRight,
-    PlaySquare, Tv, Film, Loader2, LayoutGrid, List, Play, RefreshCw, FolderPlus
+    PlaySquare, Tv, Film, Loader2, LayoutGrid, List, Play, RefreshCw, FolderPlus, Upload
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { isTauri, openExternalPlayer } from "@/lib/platform";
-import { getTVSeasonDetails } from "@/lib/tmdb";
+import { isDesktopTauri, isTauri, openExternalPlayer } from "@/lib/platform";
+import { getTVSeasonDetails, hasTmdbToken } from "@/lib/tmdb";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -108,7 +109,7 @@ const OfflineCard = ({
                     <span className="w-1.5 h-1.5 rounded-full bg-[#34C759]" />
                     Ready
                 </span>
-                {isTauri && (
+                {isDesktopTauri && (
                     <button
                         onClick={(e) => {
                             e.stopPropagation();
@@ -139,7 +140,7 @@ const useSeasonDetails = (showId: number, season: number) => {
     >({});
 
     useEffect(() => {
-        if (!import.meta.env.VITE_TMDB_READ_TOKEN) return;
+        if (!hasTmdbToken()) return;
         let cancelled = false;
         getTVSeasonDetails(showId, season)
             .then((data) => {
@@ -443,9 +444,18 @@ const DownloadsPage = () => {
     const [addingFolder, setAddingFolder] = useState(false);
     const [view, setView] = useState<"grid" | "list">("grid");
     const [activeTab, setActiveTab] = useState<"all" | "movies" | "tv">("all");
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handlePickDeviceVideo = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const entry = registerLocalFile(file);
+        e.target.value = "";
+        navigate(`/watch/device?localKey=${encodeURIComponent(entry.key)}`);
+    };
 
     const handleScan = async () => {
-        if (!isTauri) return;
+        if (!isDesktopTauri) return;
         setScanning(true);
         try {
             await scanAndSyncLibrary();
@@ -458,7 +468,7 @@ const DownloadsPage = () => {
     };
 
     const handleAddFolder = async () => {
-        if (!isTauri) return;
+        if (!isDesktopTauri) return;
         setAddingFolder(true);
         try {
             const { invoke } = await import("@tauri-apps/api/core");
@@ -475,7 +485,7 @@ const DownloadsPage = () => {
     };
 
     useEffect(() => {
-        if (isTauri) {
+        if (isDesktopTauri) {
             scanAndSyncLibrary().catch((e) => console.error("On-mount library scan failed:", e));
         }
     }, []);
@@ -506,6 +516,13 @@ const DownloadsPage = () => {
     return (
         <div className="min-h-screen bg-[#0D0D0D] text-white">
             <Navbar />
+            <input
+                ref={fileInputRef}
+                type="file"
+                accept="video/*"
+                onChange={handlePickDeviceVideo}
+                className="hidden"
+            />
             <div className="pt-24 pb-20 px-4 md:px-8 max-w-[1400px] mx-auto">
                 {/* Header */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10 pb-6 border-b border-white/5">
@@ -551,61 +568,83 @@ const DownloadsPage = () => {
                                         </button>
                                     </div>
                                 </div>
-                                <p className="text-[#AEAEB2] text-sm font-medium">Your local offline library</p>
+                                <p className="text-[#AEAEB2] text-sm font-medium">
+                                    {isDesktopTauri ? "Your local offline library" : "Play videos from your device offline"}
+                                </p>
                             </div>
                         </div>
                     </div>
 
-                    {isTauri && (
-                        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-                            <Button
-                                onClick={handleAddFolder}
-                                disabled={addingFolder || scanning}
-                                size="sm"
-                                variant="outline"
-                                className="h-9 px-4 gap-2 text-xs uppercase font-bold tracking-widest bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5"
-                            >
-                                {addingFolder ? (
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                    <FolderPlus className="w-3.5 h-3.5" />
-                                )}
-                                Add Folder
-                            </Button>
-                            <Button
-                                onClick={handleScan}
-                                disabled={scanning || addingFolder}
-                                size="sm"
-                                variant="outline"
-                                className="h-9 px-4 gap-2 text-xs uppercase font-bold tracking-widest bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5"
-                            >
-                                {scanning ? (
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                    <RefreshCw className="w-3.5 h-3.5" />
-                                )}
-                                {scanning ? "Scanning..." : "Scan Library"}
-                            </Button>
-                        </div>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                        <Button
+                            onClick={() => fileInputRef.current?.click()}
+                            size="sm"
+                            className="h-9 px-4 gap-2 text-xs uppercase font-bold tracking-widest bg-[#E50914] hover:bg-[#B00610] text-white"
+                        >
+                            <Upload className="w-3.5 h-3.5" />
+                            Play Video from Device
+                        </Button>
+                        {isDesktopTauri && (
+                            <>
+                                <Button
+                                    onClick={handleAddFolder}
+                                    disabled={addingFolder || scanning}
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-9 px-4 gap-2 text-xs uppercase font-bold tracking-widest bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5"
+                                >
+                                    {addingFolder ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                        <FolderPlus className="w-3.5 h-3.5" />
+                                    )}
+                                    Add Folder
+                                </Button>
+                                <Button
+                                    onClick={handleScan}
+                                    disabled={scanning || addingFolder}
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-9 px-4 gap-2 text-xs uppercase font-bold tracking-widest bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5"
+                                >
+                                    {scanning ? (
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                        <RefreshCw className="w-3.5 h-3.5" />
+                                    )}
+                                    {scanning ? "Scanning..." : "Scan Library"}
+                                </Button>
+                            </>
+                        )}
+                    </div>
                 </div>
 
                 {/* Empty State */}
                 {isEmpty && (
-                    <div className="flex flex-col items-center justify-center py-32 text-center animate-in fade-in max-w-md mx-auto">
+                    <div className="flex flex-col items-center justify-center py-24 text-center animate-in fade-in max-w-md mx-auto">
                         <div className="w-20 h-20 rounded-full bg-[#1C1C1E] flex items-center justify-center mb-6 border border-[#3A3A3C]/40 shadow-[0_8px_30px_rgb(0,0,0,0.4)]">
                             <HardDrive className="w-10 h-10 text-[#636366]" />
                         </div>
                         <h2 className="text-xl font-bold mb-2 text-white">Your Library Is Empty</h2>
                         <p className="text-[#AEAEB2] text-sm max-w-sm mb-8 leading-relaxed">
-                            Add movies or TV episodes you own to your Downloads/StreamVault folder (or pick extra folders with Add Folder), then click Scan Library to play them offline.
+                            {isDesktopTauri
+                                ? "Add movies or TV episodes you own to your Downloads/StreamVault folder (or pick extra folders with Add Folder), then click Scan Library to play them offline."
+                                : "Pick any MP4 or WebM video stored on your device to watch it offline right away, or browse free public-domain Classics."}
                         </p>
                         <div className="flex flex-wrap justify-center gap-3">
-                            {isTauri && (
+                            <Button
+                                onClick={() => fileInputRef.current?.click()}
+                                className="bg-[#E50914] hover:bg-[#B00610] text-white px-6 h-11 rounded-md text-sm font-semibold gap-2"
+                            >
+                                <Upload className="w-4 h-4" />
+                                Play Video from Device
+                            </Button>
+                            {isDesktopTauri && (
                                 <Button
                                     onClick={handleScan}
                                     disabled={scanning}
-                                    className="bg-[#E50914] hover:bg-[#B00610] text-white px-6 h-11 rounded-md text-sm font-semibold"
+                                    variant="outline"
+                                    className="border-[#3A3A3C] text-white hover:bg-white/5 px-6 h-11 rounded-md text-sm font-semibold"
                                 >
                                     {scanning ? "Scanning..." : "Scan Library"}
                                 </Button>

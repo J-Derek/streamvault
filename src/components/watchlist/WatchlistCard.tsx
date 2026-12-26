@@ -9,7 +9,7 @@ import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { getWatchProviders, posterUrl, profileUrl } from "@/lib/tmdb";
+import { getWatchProviders, hasTmdbToken, posterUrl, profileUrl } from "@/lib/tmdb";
 import type { TMDBProvider } from "@/lib/tmdb-types";
 import { useWatchlist, type WatchStatus } from "@/store/watchlist";
 import { useDownloadStore } from "@/store/downloads";
@@ -31,6 +31,7 @@ interface WatchlistCardProps {
 const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => {
     const { getItem, removeItem, updateStatus } = useWatchlist();
     const watchRegion = useSettingsStore((s) => s.watchRegion);
+    const tmdbReadToken = useSettingsStore((s) => s.tmdbReadToken);
     const isMovieOwned = useDownloadStore((s) => !!s.offlineLibrary[id]);
     const firstEpisodeKey = useDownloadStore((s) =>
         Object.keys(s.episodeLibrary).find((k) => k.startsWith(`${id}:s`)) ?? null
@@ -39,9 +40,9 @@ const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => 
     const item = getItem(id);
 
     const { data: providers } = useQuery({
-        queryKey: ["watchProviders", id, item?.mediaType ?? "movie", watchRegion],
+        queryKey: ["watchProviders", id, item?.mediaType ?? "movie", watchRegion, tmdbReadToken],
         queryFn: () => getWatchProviders(id, item?.mediaType ?? "movie", watchRegion),
-        enabled: !!item && !!import.meta.env.VITE_TMDB_READ_TOKEN,
+        enabled: !!item && hasTmdbToken(),
         staleTime: 1000 * 60 * 60,
         retry: 0,
     });
