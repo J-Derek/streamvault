@@ -176,20 +176,20 @@ export function UnifiedDownload({ media, torrentData, imdbId, details, mediaType
     return (
         <div ref={ref} className="relative">
             <AlertDialog open={!!duplicateDialog} onOpenChange={(v) => { if (!v) setDuplicateDialog(null); }}>
-                <AlertDialogContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white">
+                <AlertDialogContent className="bg-[#111318] border-[#262A36] text-white">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2">
                             <AlertTriangle className="w-5 h-5 text-[#FF9F0A]" />
                             Already in Library
                         </AlertDialogTitle>
-                        <AlertDialogDescription className="text-[#AEAEB2]">
+                        <AlertDialogDescription className="text-[#94A3B8]">
                             This title is already in your download library or currently downloading.
                             What would you like to do?
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogAction
-                            className="bg-[#E50914] hover:bg-[#B00610] text-white"
+                            className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C]"
                             onClick={() => {
                                 if (duplicateDialog) doRestartDownload(duplicateDialog.url);
                             }}
@@ -198,7 +198,7 @@ export function UnifiedDownload({ media, torrentData, imdbId, details, mediaType
                             Restart Download
                         </AlertDialogAction>
                         <AlertDialogCancel
-                            className="bg-transparent border-[#3A3A3C] text-white hover:bg-white/5"
+                            className="bg-transparent border-[#262A36] text-white hover:bg-white/5"
                             onClick={() => setDuplicateDialog(null)}
                         >
                             Keep Existing
@@ -209,7 +209,8 @@ export function UnifiedDownload({ media, torrentData, imdbId, details, mediaType
             <Button
                 onClick={handleClick}
                 disabled={!!loading}
-                className="h-11 px-5 gap-2 bg-[#E50914] hover:bg-[#B00610] text-white font-bold rounded-full"
+                variant="outline"
+                className="h-11 px-5 gap-2 bg-[#111318] border-white/15 hover:bg-[#191C24] text-white font-semibold rounded-full"
             >
                 {loading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -220,9 +221,9 @@ export function UnifiedDownload({ media, torrentData, imdbId, details, mediaType
             </Button>
 
             {open && (
-                <div className="absolute top-full mt-2 left-0 w-72 bg-[#1C1C1E] border border-[#3A3A3C] rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                    <div className="px-3 py-2 border-b border-[#3A3A3C]">
-                        <p className="text-[10px] font-black text-[#AEAEB2] uppercase tracking-widest">Choose download method</p>
+                <div className="absolute top-full mt-2 left-0 w-72 bg-[#111318] border border-[#262A36] rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="px-3 py-2 border-b border-[#262A36]">
+                        <p className="text-[10px] font-black text-[#94A3B8] uppercase tracking-widest">Choose download method</p>
                     </div>
 
                     <button
@@ -235,34 +236,34 @@ export function UnifiedDownload({ media, torrentData, imdbId, details, mediaType
                         </div>
                         <div className="flex-1 min-w-0">
                             <p className="text-white text-sm font-semibold">Torrent</p>
-                            <p className="text-[#AEAEB2] text-[11px] truncate">
+                            <p className="text-[#94A3B8] text-[11px] truncate">
                                 {torrentData?.streams?.length ? `Best ${defaultQuality} from P2P` : "No torrents available"}
                             </p>
                         </div>
-                        {loading === "torrent" && <Loader2 className="w-4 h-4 animate-spin text-[#AEAEB2]" />}
+                        {loading === "torrent" && <Loader2 className="w-4 h-4 animate-spin text-[#94A3B8]" />}
                     </button>
 
                     <button
                         onClick={startDirectDownload}
                         disabled={loading === "direct"}
-                        className="w-full flex items-center gap-3 px-3 py-3 hover:bg-white/[0.04] transition-colors text-left disabled:opacity-50 border-t border-[#3A3A3C]/50"
+                        className="w-full flex items-center gap-3 px-3 py-3 hover:bg-white/[0.04] transition-colors text-left disabled:opacity-50 border-t border-[#262A36]/50"
                     >
                         <div className="w-8 h-8 rounded-lg bg-[#00B4D8]/10 flex items-center justify-center shrink-0">
                             <HardDrive className="w-4 h-4 text-[#00B4D8]" />
                         </div>
                         <div className="flex-1 min-w-0">
                             <p className="text-white text-sm font-semibold">Direct Download</p>
-                            <p className="text-[#AEAEB2] text-[11px] truncate">
+                            <p className="text-[#94A3B8] text-[11px] truncate">
                                 Best {defaultQuality} from scraped sources
                             </p>
                         </div>
-                        {loading === "direct" && <Loader2 className="w-4 h-4 animate-spin text-[#AEAEB2]" />}
+                        {loading === "direct" && <Loader2 className="w-4 h-4 animate-spin text-[#94A3B8]" />}
                     </button>
 
-                    <div className="border-t border-[#3A3A3C] px-3 py-2">
+                    <div className="border-t border-[#262A36] px-3 py-2">
                         <button
                             onClick={() => { setOpen(false); navigate("/settings"); }}
-                            className="flex items-center gap-2 text-[10px] font-bold text-[#636366] hover:text-white uppercase tracking-widest transition-colors"
+                            className="flex items-center gap-2 text-[10px] font-bold text-[#64748B] hover:text-white uppercase tracking-widest transition-colors"
                         >
                             <Settings className="w-3 h-3" />
                             Download Settings

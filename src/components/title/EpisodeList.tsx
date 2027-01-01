@@ -175,7 +175,7 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
                         <button
                             key={s.id}
                             onClick={() => { onSeasonChange(s.season_number); onEpisodeChange(1); setSelectedEps(new Set()); }}
-                            className={`px-4 py-2 rounded-lg text-sm text-left transition-all whitespace-nowrap ${selectedSeason === s.season_number ? "bg-[#E50914] text-white" : "bg-[#1C1C1E] text-[#AEAEB2] hover:text-white border border-[#3A3A3C]"}`}
+                            className={`px-4 py-2 rounded-lg text-sm text-left transition-all whitespace-nowrap ${selectedSeason === s.season_number ? "bg-[#F59E0B] text-[#08090C]" : "bg-[#111318] text-[#94A3B8] hover:text-white border border-[#262A36]"}`}
                         >
                             Season {s.season_number}
                         </button>
@@ -186,13 +186,13 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
                 <div className="flex items-center justify-between mb-4">
                     <h3 className="text-white font-bold">
                         {seasonData?.name || `Season ${selectedSeason}`}
-                        <span className="text-[#636366] font-normal ml-2 text-sm">{episodes.length} Episodes</span>
+                        <span className="text-[#64748B] font-normal ml-2 text-sm">{episodes.length} Episodes</span>
                     </h3>
                     {isTauri && (
                         <div className="flex items-center gap-4">
                             <button
                                 onClick={toggleAll}
-                                className="text-xs font-bold text-[#AEAEB2] hover:text-white uppercase tracking-wider transition-colors"
+                                className="text-xs font-bold text-[#94A3B8] hover:text-white uppercase tracking-wider transition-colors"
                             >
                                 {allSelected ? "Deselect All" : "Select All"}
                             </button>
@@ -203,8 +203,8 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
                                 onClick={downloadSelected}
                                 className={`h-8 px-4 transition-all duration-200 ${
                                     isDownloadDisabled
-                                        ? "text-[#AEAEB2]/50 border-[#3A3A3C] bg-[#1C1C1E] cursor-not-allowed"
-                                        : "text-[#E50914] hover:text-white border-[#E50914]/40 bg-[#E50914]/10 hover:bg-[#E50914]/20 font-semibold"
+                                        ? "text-[#94A3B8]/50 border-[#262A36] bg-[#111318] cursor-not-allowed"
+                                        : "text-[#F59E0B] hover:text-white border-[#F59E0B]/40 bg-[#F59E0B]/10 hover:bg-[#F59E0B]/20 font-semibold"
                                 }`}
                             >
                                 {seasonDownloading ? (
@@ -218,7 +218,7 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
                     )}
                 </div>
                 {isLoadingSeason ? (
-                    <div className="space-y-3">{[1, 2, 3].map(i => <Skeleton key={i} className="h-20 w-full bg-[#1C1C1E]" />)}</div>
+                    <div className="space-y-3">{[1, 2, 3].map(i => <Skeleton key={i} className="h-20 w-full bg-[#111318]" />)}</div>
                 ) : (
                     <div className="grid gap-3">
                         {(seasonData?.episodes ?? []).map((ep: any) => {
@@ -229,7 +229,7 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
                             return (
                                 <div
                                     key={ep.id}
-                                    className={`group p-3 rounded-xl border transition-all flex items-center gap-4 ${selectedEpisode === ep.episode_number ? "bg-[#E50914]/10 border-[#E50914]/50" : "bg-[#1C1C1E] border-[#3A3A3C] hover:border-[#636366]"}`}
+                                    className={`group p-3 rounded-xl border transition-all flex items-center gap-4 ${selectedEpisode === ep.episode_number ? "bg-[#F59E0B]/10 border-[#F59E0B]/50" : "bg-[#111318] border-[#262A36] hover:border-[#64748B]"}`}
                                 >
                                     {isTauri && (
                                         <button
@@ -237,8 +237,8 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
                                             onClick={() => toggleEp(ep.episode_number)}
                                             className={`shrink-0 transition-colors p-1 rounded-md ${
                                                 isDownloaded || isInTasks
-                                                    ? "text-[#3A3A3C] cursor-not-allowed"
-                                                    : "text-[#AEAEB2] hover:text-white hover:bg-white/5"
+                                                    ? "text-[#262A36] cursor-not-allowed"
+                                                    : "text-[#94A3B8] hover:text-white hover:bg-white/5"
                                             }`}
                                             aria-label={selectedEps.has(ep.episode_number) ? "Deselect episode" : "Select episode"}
                                         >
@@ -247,13 +247,13 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
                                             ) : isInTasks ? (
                                                 <CheckSquare className="w-5 h-5 text-[#FF9F0A]/40 animate-pulse" />
                                             ) : selectedEps.has(ep.episode_number) ? (
-                                                <CheckSquare className="w-5 h-5 text-[#E50914]" />
+                                                <CheckSquare className="w-5 h-5 text-[#F59E0B]" />
                                             ) : (
                                                 <Square className="w-5 h-5" />
                                             )}
                                         </button>
                                     )}
-                                    <div className="relative w-32 aspect-video shrink-0 rounded-lg overflow-hidden bg-[#0D0D0D]">
+                                    <div className="relative w-32 aspect-video shrink-0 rounded-lg overflow-hidden bg-[#08090C]">
                                         <img src={backdropUrl(ep.still_path, "w300")} alt={ep.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                                         <button
                                             onClick={() => { onEpisodeChange(ep.episode_number); navigate(`/watch/${numId}?type=tv&s=${selectedSeason}&e=${ep.episode_number}`); }}
@@ -264,12 +264,12 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <span className="text-[#E50914] text-xs font-bold uppercase tracking-wider">Episode {ep.episode_number}</span>
-                                            <span className="text-[#636366] text-xs">•</span>
-                                            <span className="text-[#636366] text-xs">{formatDate(ep.air_date)}</span>
+                                            <span className="text-[#F59E0B] text-xs font-bold uppercase tracking-wider">Episode {ep.episode_number}</span>
+                                            <span className="text-[#64748B] text-xs">•</span>
+                                            <span className="text-[#64748B] text-xs">{formatDate(ep.air_date)}</span>
                                         </div>
-                                        <h4 className="text-white font-semibold truncate group-hover:text-[#E50914] transition-colors">{ep.name}</h4>
-                                        <p className="text-[#AEAEB2] text-xs line-clamp-2 mt-1 pr-4">{ep.overview || "No overview available for this episode."}</p>
+                                        <h4 className="text-white font-semibold truncate group-hover:text-[#F59E0B] transition-colors">{ep.name}</h4>
+                                        <p className="text-[#94A3B8] text-xs line-clamp-2 mt-1 pr-4">{ep.overview || "No overview available for this episode."}</p>
                                     </div>
                                     {isTauri && (
                                         <div className="shrink-0 flex items-center gap-2">
@@ -287,7 +287,7 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
                                                     size="sm"
                                                     variant="ghost"
                                                     onClick={() => downloadEpisode(numId, title, selectedSeason, ep.episode_number, imdbId || '', posterPath, backdropPath)}
-                                                    className="text-[#AEAEB2] hover:text-white hover:bg-white/10 h-8 px-3"
+                                                    className="text-[#94A3B8] hover:text-white hover:bg-white/10 h-8 px-3"
                                                 >
                                                     <Download className="w-3.5 h-3.5 mr-1" />
                                                     DL

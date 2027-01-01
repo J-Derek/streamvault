@@ -63,14 +63,14 @@ const setSeasonPackPriorities = async (
     infoHash: string,
     selectedEpisodes: { season: number; episode: number }[]
 ): Promise<void> => {
-    const P2P_BASE = 'http://127.0.0.1:3030';
+    const baseUrl = P2P_BASE;
     console.log(`[SeasonPack] Starting rapid priority configuration for ${infoHash}`);
 
     let files: any[] = [];
     // Poll immediately and rapidly every 400ms up to 30 times (12s total) to detect metadata resolution as early as possible
     for (let attempt = 1; attempt <= 30; attempt++) {
         try {
-            const res = await fetch(`${P2P_BASE}/torrents/${infoHash}/files`);
+            const res = await fetch(`${baseUrl}/torrents/${infoHash}/files`);
             if (res.ok) {
                 const data = await res.json();
                 if (data && data.length > 0) {
@@ -620,8 +620,10 @@ export const initDownloadManager = async () => {
                 }
             }
         };
-        webPoll();
-        setInterval(webPoll, 3000);
+        if (isTauri) {
+            webPoll();
+            setInterval(webPoll, 3000);
+        }
     }
 };
 

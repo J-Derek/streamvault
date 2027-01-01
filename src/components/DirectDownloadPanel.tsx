@@ -17,7 +17,7 @@ function qualityBadgeClass(q: string): string {
     if (q === '4K') return 'bg-[#BF5AF2]/20 text-[#BF5AF2] border border-[#BF5AF2]/40';
     if (q === '1080p') return 'bg-[#00B4D8]/20 text-[#00B4D8] border border-[#00B4D8]/40';
     if (q === '720p') return 'bg-[#34C759]/20 text-[#34C759] border border-[#34C759]/40';
-    return 'bg-white/10 text-[#AEAEB2] border-white/10';
+    return 'bg-white/10 text-[#94A3B8] border-white/10';
 }
 
 export function DirectDownloadPanel({ imdbId, media, season, episode, isAccordionMode = false }: Props) {
@@ -49,19 +49,19 @@ export function DirectDownloadPanel({ imdbId, media, season, episode, isAccordio
         return (
             <div className="space-y-1.5 pt-2">
                 {!imdbId && (
-                    <p className="text-[#636366] text-xs py-2">No IMDB ID available for this title.</p>
+                    <p className="text-[#64748B] text-xs py-2">No IMDB ID available for this title.</p>
                 )}
 
                 {isError && (
                     <div className="flex items-center gap-2 py-2">
                         <AlertCircle className="w-3.5 h-3.5 text-[#FF9F0A]" />
-                        <span className="text-[#636366] text-xs">Failed to find sources.</span>
-                        <button onClick={() => refetch()} className="text-[#E50914] text-xs ml-auto hover:underline">Retry</button>
+                        <span className="text-[#64748B] text-xs">Failed to find sources.</span>
+                        <button onClick={() => refetch()} className="text-[#F59E0B] text-xs ml-auto hover:underline">Retry</button>
                     </div>
                 )}
 
                 {links.length > 0 ? (
-                    <div className="space-y-1 max-h-[300px] overflow-y-auto [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-thumb]:bg-[#3A3A3C]">
+                    <div className="space-y-1 max-h-[300px] overflow-y-auto [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-thumb]:bg-[#262A36]">
                         {links.map((link, idx) => (
                             <button
                                 key={idx}
@@ -83,10 +83,10 @@ export function DirectDownloadPanel({ imdbId, media, season, episode, isAccordio
                                     )}
                                     <span className="text-[10px] text-white/60 truncate">{link.source}</span>
                                     {link.size && (
-                                        <span className="text-[9px] text-[#636366] shrink-0">{link.size}</span>
+                                        <span className="text-[9px] text-[#64748B] shrink-0">{link.size}</span>
                                     )}
                                 </div>
-                                <div className="shrink-0 w-6 h-6 rounded flex items-center justify-center text-[#E50914] hover:bg-[#E50914]/10">
+                                <div className="shrink-0 w-6 h-6 rounded flex items-center justify-center text-[#F59E0B] hover:bg-[#F59E0B]/10">
                                     {downloading === link.url.slice(0, 40) ? (
                                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                     ) : (
@@ -95,17 +95,17 @@ export function DirectDownloadPanel({ imdbId, media, season, episode, isAccordio
                                 </div>
                             </button>
                         ))}
-                        <p className="text-[#636366] text-[9px] pt-1 opacity-60">
+                        <p className="text-[#64748B] text-[9px] pt-1 opacity-60">
                             Sources found from {links.length > 1 ? `${links.length} providers` : `1 provider`}.
                             {links.some(l => l.isMagnet) && ' P2P sources require the rqbit engine.'}
                         </p>
                     </div>
                 ) : !isLoading && imdbId ? (
-                    <p className="text-[#636366] text-xs py-2">No direct download sources found.</p>
+                    <p className="text-[#64748B] text-xs py-2">No direct download sources found.</p>
                 ) : isLoading ? (
                     <div className="flex items-center gap-2 py-2">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E50914]" />
-                        <span className="text-[#636366] text-xs">Finding Direct & P2P Sources...</span>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#F59E0B]" />
+                        <span className="text-[#64748B] text-xs">Finding Direct & P2P Sources...</span>
                     </div>
                 ) : null}
             </div>
@@ -119,37 +119,37 @@ export function DirectDownloadPanel({ imdbId, media, season, episode, isAccordio
                 className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-white/[0.04] transition-colors"
             >
                 <div className="flex items-center gap-2">
-                    <HardDrive className="w-3.5 h-3.5 text-[#E50914]" />
+                    <HardDrive className="w-3.5 h-3.5 text-[#F59E0B]" />
                     <span className="text-[11px] font-black uppercase tracking-widest text-white/70">
                         Direct Download Sources
                     </span>
                     {isLoading && (
-                        <Loader2 className="w-3 h-3 animate-spin text-[#636366]" />
+                        <Loader2 className="w-3 h-3 animate-spin text-[#64748B]" />
                     )}
                 </div>
                 {expanded ? (
-                    <ChevronUp className="w-3.5 h-3.5 text-[#636366]" />
+                    <ChevronUp className="w-3.5 h-3.5 text-[#64748B]" />
                 ) : (
-                    <ChevronDown className="w-3.5 h-3.5 text-[#636366]" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
                 )}
             </button>
 
             {expanded && (
                 <div className="px-3 pb-3 space-y-1.5 border-t border-white/[0.05] pt-2">
                     {!imdbId && (
-                        <p className="text-[#636366] text-xs py-2">No IMDB ID available for this title.</p>
+                        <p className="text-[#64748B] text-xs py-2">No IMDB ID available for this title.</p>
                     )}
 
                     {isError && (
                         <div className="flex items-center gap-2 py-2">
                             <AlertCircle className="w-3.5 h-3.5 text-[#FF9F0A]" />
-                            <span className="text-[#636366] text-xs">Failed to find sources.</span>
-                            <button onClick={() => refetch()} className="text-[#E50914] text-xs ml-auto hover:underline">Retry</button>
+                            <span className="text-[#64748B] text-xs">Failed to find sources.</span>
+                            <button onClick={() => refetch()} className="text-[#F59E0B] text-xs ml-auto hover:underline">Retry</button>
                         </div>
                     )}
 
                     {links.length > 0 ? (
-                        <div className="space-y-1 max-h-[300px] overflow-y-auto [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-thumb]:bg-[#3A3A3C]">
+                        <div className="space-y-1 max-h-[300px] overflow-y-auto [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-thumb]:bg-[#262A36]">
                             {links.map((link, idx) => (
                                 <button
                                     key={idx}
@@ -171,10 +171,10 @@ export function DirectDownloadPanel({ imdbId, media, season, episode, isAccordio
                                         )}
                                         <span className="text-[10px] text-white/60 truncate">{link.source}</span>
                                         {link.size && (
-                                            <span className="text-[9px] text-[#636366] shrink-0">{link.size}</span>
+                                            <span className="text-[9px] text-[#64748B] shrink-0">{link.size}</span>
                                         )}
                                     </div>
-                                    <div className="shrink-0 w-6 h-6 rounded flex items-center justify-center text-[#E50914] hover:bg-[#E50914]/10">
+                                    <div className="shrink-0 w-6 h-6 rounded flex items-center justify-center text-[#F59E0B] hover:bg-[#F59E0B]/10">
                                         {downloading === link.url.slice(0, 40) ? (
                                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                         ) : (
@@ -183,13 +183,13 @@ export function DirectDownloadPanel({ imdbId, media, season, episode, isAccordio
                                     </div>
                                 </button>
                             ))}
-                            <p className="text-[#636366] text-[9px] pt-1 opacity-60">
+                            <p className="text-[#64748B] text-[9px] pt-1 opacity-60">
                                 Sources found from {links.length > 1 ? `${links.length} providers` : `1 provider`}.
                                 {links.some(l => l.isMagnet) && ' P2P sources require the rqbit engine.'}
                             </p>
                         </div>
                     ) : !isLoading && imdbId ? (
-                        <p className="text-[#636366] text-xs py-2">No direct download sources found.</p>
+                        <p className="text-[#64748B] text-xs py-2">No direct download sources found.</p>
                     ) : null}
                 </div>
             )}

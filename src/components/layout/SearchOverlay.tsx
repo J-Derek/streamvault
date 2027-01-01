@@ -27,6 +27,7 @@ const SearchOverlay = ({ open, onClose }: SearchOverlayProps) => {
     const [results, setResults] = useState<SearchResult[]>([]);
     const [loading, setLoading] = useState(false);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const requestIdRef = useRef(0);
 
     // Auto-focus on open
     useEffect(() => {
@@ -48,12 +49,17 @@ const SearchOverlay = ({ open, onClose }: SearchOverlayProps) => {
     }, [onClose]);
 
     const doSearch = useCallback((q: string) => {
-        if (!q.trim()) { setResults([]); return; }
+        const reqId = ++requestIdRef.current;
+        if (!q.trim()) { setResults([]); setLoading(false); return; }
         setLoading(true);
         searchMulti(q).then((data) => {
+            if (reqId !== requestIdRef.current) return;
             setResults((data.results as unknown as SearchResult[]).filter(r => r.media_type !== "person").slice(0, 8));
             setLoading(false);
-        }).catch(() => setLoading(false));
+        }).catch(() => {
+            if (reqId !== requestIdRef.current) return;
+            setLoading(false);
+        });
     }, []);
 
     const handleInput = (val: string) => {
@@ -80,26 +86,26 @@ const SearchOverlay = ({ open, onClose }: SearchOverlayProps) => {
             <div className="relative z-10 max-w-[800px] w-full mx-auto px-4 pt-24">
                 {/* Input */}
                 <div className="relative">
-                    <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 text-[#636366] pointer-events-none" />
+                    <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 text-[#64748B] pointer-events-none" />
                     <input
                         ref={inputRef}
                         type="text"
                         value={query}
                         onChange={(e) => handleInput(e.target.value)}
                         placeholder="Search movies, TV shows…"
-                        className="w-full h-[60px] bg-[#1C1C1E] text-white text-lg placeholder-[#636366] border border-[#3A3A3C] rounded-xl pl-14 pr-14 outline-none focus:border-[#E50914] transition-colors"
+                        className="w-full h-[60px] bg-[#111318] text-white text-lg placeholder-[#64748B] border border-[#262A36] rounded-xl pl-14 pr-14 outline-none focus:border-[#F59E0B] transition-colors"
                     />
                     {query ? (
                         <button
                             onClick={() => { setQuery(""); setResults([]); inputRef.current?.focus(); }}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#636366] hover:text-white transition-colors"
+                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-white transition-colors"
                         >
                             <X className="w-5 h-5" />
                         </button>
                     ) : (
                         <button
                             onClick={onClose}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#636366] hover:text-white transition-colors"
+                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-white transition-colors"
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -108,9 +114,9 @@ const SearchOverlay = ({ open, onClose }: SearchOverlayProps) => {
 
                 {/* Results */}
                 {(results.length > 0 || loading) && (
-                    <div className="mt-3 bg-[#1C1C1E] border border-[#3A3A3C] rounded-xl overflow-hidden shadow-2xl max-h-[60vh] overflow-y-auto [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-thumb]:bg-[#3A3A3C] [&::-webkit-scrollbar-thumb:hover]:bg-[#E50914]">
+                    <div className="mt-3 bg-[#111318] border border-[#262A36] rounded-xl overflow-hidden shadow-2xl max-h-[60vh] overflow-y-auto [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-thumb]:bg-[#262A36] [&::-webkit-scrollbar-thumb:hover]:bg-[#F59E0B]">
                         {loading && !results.length && (
-                            <div className="p-4 text-center text-[#AEAEB2] text-sm">Searching…</div>
+                            <div className="p-4 text-center text-[#94A3B8] text-sm">Searching…</div>
                         )}
                         {results.map((result) => {
                             const title = result.title ?? result.name ?? "";
@@ -119,18 +125,18 @@ const SearchOverlay = ({ open, onClose }: SearchOverlayProps) => {
                                 <button
                                     key={`${result.media_type}-${result.id}`}
                                     onClick={() => handleSelect(result)}
-                                    className="w-full flex items-center gap-4 px-4 py-3 hover:bg-[#2C2C2E] transition-colors border-b border-[#3A3A3C] last:border-0 text-left"
+                                    className="w-full flex items-center gap-4 px-4 py-3 hover:bg-[#191C24] transition-colors border-b border-[#262A36] last:border-0 text-left"
                                 >
                                     <img
                                         src={posterUrl(result.poster_path ?? null, "w92")}
                                         alt={title}
-                                        className="w-[40px] h-[60px] object-cover rounded-md bg-[#2C2C2E] shrink-0"
+                                        className="w-[40px] h-[60px] object-cover rounded-md bg-[#191C24] shrink-0"
                                     />
                                     <div className="flex-1 min-w-0">
                                         <p className="text-white font-medium truncate">{title}</p>
-                                        <p className="text-[#AEAEB2] text-xs">{year}</p>
+                                        <p className="text-[#94A3B8] text-xs">{year}</p>
                                     </div>
-                                    <span className="shrink-0 text-[10px] px-2 py-0.5 rounded bg-[#2C2C2E] text-[#AEAEB2] border border-[#3A3A3C] font-bold">
+                                    <span className="shrink-0 text-[10px] px-2 py-0.5 rounded bg-[#191C24] text-[#94A3B8] border border-[#262A36] font-bold">
                                         {result.media_type === "movie" ? "MOVIE" : "TV"}
                                     </span>
                                 </button>
@@ -139,7 +145,7 @@ const SearchOverlay = ({ open, onClose }: SearchOverlayProps) => {
                         {query.trim() && (
                             <button
                                 onClick={() => { navigate(`/search?q=${encodeURIComponent(query)}`); onClose(); }}
-                                className="w-full text-center py-3 text-[#E50914] text-sm hover:bg-[#2C2C2E] transition-colors"
+                                className="w-full text-center py-3 text-[#F59E0B] text-sm hover:bg-[#191C24] transition-colors"
                             >
                                 See all results for "{query}" →
                             </button>
@@ -147,7 +153,7 @@ const SearchOverlay = ({ open, onClose }: SearchOverlayProps) => {
                     </div>
                 )}
 
-                <p className="text-center text-[#636366] text-xs mt-4">Press <kbd className="px-1.5 py-0.5 rounded bg-[#2C2C2E] font-mono">Esc</kbd> to close</p>
+                <p className="text-center text-[#64748B] text-xs mt-4">Press <kbd className="px-1.5 py-0.5 rounded bg-[#191C24] font-mono">Esc</kbd> to close</p>
             </div>
         </div>
     );

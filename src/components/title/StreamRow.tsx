@@ -21,7 +21,7 @@ const pillColor = (s: any) => {
     if (s.is4K) return 'bg-[#BF5AF2]/20 text-[#BF5AF2] border-[#BF5AF2]/40';
     if (s.is1080) return 'bg-[#00B4D8]/20 text-[#00B4D8] border-[#00B4D8]/40';
     if (s.is720) return 'bg-[#34C759]/20 text-[#34C759] border-[#34C759]/40';
-    return 'bg-white/10 text-[#AEAEB2] border-white/10';
+    return 'bg-white/10 text-[#94A3B8] border-white/10';
 };
 
 export const StreamRow = ({ stream, idx, numId, mediaType, title, selectedSeason, selectedEpisode, isTauri, details }: StreamRowProps) => {
@@ -30,13 +30,13 @@ export const StreamRow = ({ stream, idx, numId, mediaType, title, selectedSeason
     const fullLabel = stream.isHDR ? `${qualLabel} | HDR` : qualLabel;
 
     return (
-        <div className="flex items-center gap-2 px-2 py-[6px] rounded-md bg-white/[0.03] border border-white/[0.05] hover:bg-white/[0.07] hover:border-white/[0.15] transition-all duration-150 group">
+        <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-[#111318]/90 backdrop-blur-sm border border-white/[0.08] hover:bg-[#191C24] hover:border-[#F59E0B]/40 transition-all duration-150 group">
                 <button
                     onClick={() => navigate(`/watch/${numId}?type=${mediaType}&source=torrentio&infoHash=${stream.infoHash}&fileIdx=${stream.fileIdx ?? 0}${mediaType === 'tv' ? `&s=${selectedSeason}&e=${selectedEpisode}` : ''}&title=${encodeURIComponent(title)}`)}
-                    className="w-9 h-9 rounded-full bg-[#E50914] flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(229,9,20,0.35)] hover:scale-105 active:scale-95 transition-transform"
+                    className="w-9 h-9 rounded-full bg-[#F59E0B] hover:bg-[#FBBF24] flex items-center justify-center shrink-0 hover:scale-105 active:scale-95 transition-transform"
                     aria-label="Stream this source"
                 >
-                <Play className="w-3 h-3 fill-white text-white ml-0.5" />
+                <Play className="w-3.5 h-3.5 fill-[#08090C] text-[#08090C] ml-0.5" />
             </button>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -55,18 +55,18 @@ export const StreamRow = ({ stream, idx, numId, mediaType, title, selectedSeason
                 )}
             </div>
 
-            <span className="shrink-0 flex items-center gap-[3px] text-[#AEAEB2] text-[10px] font-medium">
+            <span className="shrink-0 flex items-center gap-[3px] text-[#94A3B8] text-[10px] font-medium">
                 <Users className="w-[10px] h-[10px]" />{stream.seeds}
             </span>
 
             {stream.sizeStr && (
-                <span className="shrink-0 flex items-center gap-[3px] text-[#AEAEB2] text-[10px] font-medium">
+                <span className="shrink-0 flex items-center gap-[3px] text-[#94A3B8] text-[10px] font-medium">
                     <Server className="w-[10px] h-[10px]" />{stream.sizeStr}
                 </span>
             )}
 
             {stream.provider && (
-                <span className="shrink-0 px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[#AEAEB2] text-[9px] font-bold uppercase tracking-wider">
+                <span className="shrink-0 px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[#94A3B8] text-[9px] font-bold uppercase tracking-wider">
                     {stream.provider}
                 </span>
             )}
@@ -83,12 +83,12 @@ export const StreamRow = ({ stream, idx, numId, mediaType, title, selectedSeason
                         infoHash={stream.infoHash}
                         variant="ghost"
                         size="icon"
-                        className="w-6 h-6 text-[#AEAEB2] hover:text-white p-0"
+                        className="w-6 h-6 text-[#94A3B8] hover:text-white p-0"
                     />
                 )}
                 <button
                     onClick={() => navigate(`/watch/${numId}?type=${mediaType}&source=torrentio&infoHash=${stream.infoHash}&fileIdx=${stream.fileIdx ?? 0}${mediaType === 'tv' ? `&s=${selectedSeason}&e=${selectedEpisode}` : ''}&title=${encodeURIComponent(title)}`)}
-                    className="w-8 h-8 rounded flex items-center justify-center text-[#E50914] hover:bg-[#E50914]/10"
+                    className="w-8 h-8 rounded flex items-center justify-center text-[#F59E0B] hover:bg-[#F59E0B]/10"
                     aria-label="Open in player"
                 >
                     <ExternalLink className="w-3.5 h-3.5" />

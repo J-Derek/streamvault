@@ -40,7 +40,7 @@ export const TorrentioStreams = ({ torrentData, isLoadingTorrents, numId, mediaT
                 </div>
             );
         } else {
-            streamsContent = <p className="py-5 text-center text-[#636366] text-xs">No verified streams found for this title.</p>;
+            streamsContent = <p className="py-5 text-center text-[#94A3B8] text-xs">No verified streams found for this title.</p>;
         }
     } else {
         const parsedStreams = [...(torrentData.streams || [])]
@@ -92,7 +92,7 @@ export const TorrentioStreams = ({ torrentData, isLoadingTorrents, numId, mediaT
             .sort((a: any, b: any) => b.customRank - a.customRank);
 
         streamsContent = (
-            <div className="flex flex-col gap-[3px] max-h-[400px] overflow-y-auto [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-thumb]:bg-[#3A3A3C] [&::-webkit-scrollbar-thumb:hover]:bg-[#E50914]">
+            <div className="flex flex-col gap-[3px] max-h-[400px] overflow-y-auto [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-thumb]:bg-[#262A36] [&::-webkit-scrollbar-thumb:hover]:bg-[#F59E0B]">
                 {parsedStreams.map((s: any, idx: number) => (
                     <StreamRow
                         key={idx}
@@ -116,7 +116,7 @@ export const TorrentioStreams = ({ torrentData, isLoadingTorrents, numId, mediaT
             {streamsContent}
 
             <div className="mt-3 pt-3 border-t border-white/[0.05]">
-                <p className="text-[#636366] text-[8px] uppercase font-black tracking-[0.25em] mb-2 opacity-50">Multi-Source Fallback</p>
+                <p className="text-[#64748B] text-[8px] uppercase font-black tracking-[0.25em] mb-2 opacity-50">Multi-Source Fallback</p>
                 <div className="flex flex-col gap-[3px]">
                     {PROVIDERS.filter(p => p.id !== 'torrentio').map((p) => (
                         <Link
@@ -125,10 +125,10 @@ export const TorrentioStreams = ({ torrentData, isLoadingTorrents, numId, mediaT
                             className="flex items-center justify-between px-2 py-[5px] rounded-md bg-white/[0.02] border border-white/[0.04] hover:bg-white/[0.05] transition-all group"
                         >
                             <div className="flex items-center gap-2">
-                                <Server className="w-3 h-3 text-[#636366]" />
+                                <Server className="w-3 h-3 text-[#64748B]" />
                                 <p className="text-white/60 text-[9px] font-black uppercase tracking-widest">{p.name}</p>
                             </div>
-                            <ChevronRight className="w-3 h-3 text-[#636366] group-hover:text-white/40 transition-colors" />
+                            <ChevronRight className="w-3 h-3 text-[#64748B] group-hover:text-white/40 transition-colors" />
                         </Link>
                     ))}
                 </div>

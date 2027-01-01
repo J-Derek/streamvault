@@ -6,9 +6,7 @@ import { useSettingsStore } from '@/store/settings';
 import { getProxyPort } from '@/lib/downloads/manager';
 
 import { useToast } from '@/hooks/use-toast';
-
-const isTauri = typeof window !== 'undefined' &&
-    ('__TAURI_INTERNALS__' in window || '__TAURI__' in window || 'isTauri' in window);
+import { isDesktopTauri, isTauri } from '@/lib/platform';
 
 interface VideoPlayerProps {
     isOffline?: boolean;
@@ -458,7 +456,7 @@ export default function VideoPlayer({
         let unlisten: (() => void) | null = null;
         
         const updateStates = async () => {
-            if (isTauri) {
+            if (isDesktopTauri) {
                 try {
                     const { getCurrentWindow } = await import('@tauri-apps/api/window');
                     const appWindow = getCurrentWindow();
@@ -485,7 +483,7 @@ export default function VideoPlayer({
         };
 
         const setupListener = async () => {
-            if (isTauri) {
+            if (isDesktopTauri) {
                 try {
                     const { getCurrentWindow } = await import('@tauri-apps/api/window');
                     const appWindow = getCurrentWindow();
@@ -614,6 +612,8 @@ export default function VideoPlayer({
                 <iframe
                     src={vidsrcUrl}
                     className="w-full h-full border-0"
+                    allow="accelerometer; gyroscope; autoplay; fullscreen; encrypted-media; picture-in-picture"
+                    referrerPolicy="origin"
                     allowFullScreen
                     onLoad={onIframeLoad}
                 />
@@ -623,17 +623,17 @@ export default function VideoPlayer({
 
     if (playbackStage === 'failed') {
         return (
-            <div className="flex flex-col items-center justify-center text-center p-8 gap-6 w-full h-full bg-[#0D0D0D]">
+            <div className="flex flex-col items-center justify-center text-center p-8 gap-6 w-full h-full bg-[#08090C]">
                 <div className="p-4 rounded-full bg-red-500/10 border border-red-500/20 animate-pulse">
-                    <ExternalLink className="w-12 h-12 text-[#E50914]" />
+                    <ExternalLink className="w-12 h-12 text-[#F59E0B]" />
                 </div>
                 <div>
                     <h2 className="text-white text-2xl font-black tracking-tight mb-2">Built-in Player Failed</h2>
-                    <p className="text-[#AEAEB2] text-sm max-w-md mx-auto">
+                    <p className="text-[#94A3B8] text-sm max-w-md mx-auto">
                         This file format (likely MKV/H.265/AC3) isn't supported natively by the built-in HTML5 player, and the automated MP4 remuxing failed.
                     </p>
                     {remuxError && (
-                        <p className="text-[#636366] text-xs font-mono mt-3 bg-[#1C1C1E] border border-[#3A3A3C] p-2 rounded-lg max-w-md mx-auto truncate">
+                        <p className="text-[#64748B] text-xs font-mono mt-3 bg-[#111318] border border-[#262A36] p-2 rounded-lg max-w-md mx-auto truncate">
                             Error: {remuxError}
                         </p>
                     )}
@@ -642,7 +642,7 @@ export default function VideoPlayer({
                 <div className="flex flex-col gap-3 w-full max-w-sm">
                     <Button 
                         onClick={() => openExternalPlayer('vlc')} 
-                        className="bg-[#E50914] hover:bg-[#B00610] text-white rounded-xl py-6 font-bold flex items-center justify-center gap-2 shadow-lg"
+                        className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] rounded-xl py-6 font-bold flex items-center justify-center gap-2 shadow-lg"
                     >
                         <span>Open in VLC Media Player</span>
                         <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full uppercase">Best</span>
@@ -652,14 +652,14 @@ export default function VideoPlayer({
                         <Button 
                             variant="outline"
                             onClick={() => openExternalPlayer('mpv')} 
-                            className="border-[#3A3A3C] hover:bg-[#1C1C1E] text-white rounded-xl py-5 text-xs font-bold"
+                            className="border-[#262A36] hover:bg-[#111318] text-white rounded-xl py-5 text-xs font-bold"
                         >
                             Open in MPV
                         </Button>
                         <Button 
                             variant="outline"
                             onClick={() => openExternalPlayer('system')} 
-                            className="border-[#3A3A3C] hover:bg-[#1C1C1E] text-white rounded-xl py-5 text-xs font-bold"
+                            className="border-[#262A36] hover:bg-[#111318] text-white rounded-xl py-5 text-xs font-bold"
                         >
                             System Default
                         </Button>
@@ -680,7 +680,7 @@ export default function VideoPlayer({
                                 console.error(err);
                             }
                         }}
-                        className="text-[#AEAEB2] hover:text-white text-xs"
+                        className="text-[#94A3B8] hover:text-white text-xs"
                     >
                         {customPlayerPath ? `Open in Custom Player (${customPlayerPath.split('\\').pop()})` : "Choose Custom Player Executable..."}
                     </Button>
@@ -688,7 +688,7 @@ export default function VideoPlayer({
                     <Button
                         variant="link"
                         onClick={() => navigate('/settings')}
-                        className="text-[#636366] hover:text-[#AEAEB2] text-[11px]"
+                        className="text-[#64748B] hover:text-[#94A3B8] text-[11px]"
                     >
                         Configure default fallback preferences in Settings
                     </Button>
@@ -706,21 +706,21 @@ export default function VideoPlayer({
         >
             {p2pLoading && (
                 <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 pointer-events-none">
-                    <Loader2 className="w-12 h-12 text-[#E50914] animate-spin" />
+                    <Loader2 className="w-12 h-12 text-[#F59E0B] animate-spin" />
                 </div>
             )}
 
             {isBuffering && !p2pLoading && (
                 <div className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none">
-                    <div className="w-16 h-16 rounded-full border-4 border-[#E50914] border-t-transparent animate-spin opacity-80" />
+                    <div className="w-16 h-16 rounded-full border-4 border-[#F59E0B] border-t-transparent animate-spin opacity-80" />
                 </div>
             )}
 
             {playbackStage === 'remuxing' && (
                 <div className="absolute inset-0 z-[60] flex flex-col items-center justify-center bg-black/90 px-6 text-center">
-                    <Loader2 className="w-12 h-12 text-[#E50914] animate-spin mb-4" />
+                    <Loader2 className="w-12 h-12 text-[#F59E0B] animate-spin mb-4" />
                     <h3 className="text-white text-xl font-bold tracking-tight mb-2">Optimizing Video Format...</h3>
-                    <p className="text-[#AEAEB2] text-sm max-w-md mb-6">
+                    <p className="text-[#94A3B8] text-sm max-w-md mb-6">
                         This format isn't supported natively by your browser. We are optimizing it to MP4 in real-time. This can take up to 30 seconds.
                     </p>
                     <Button 
@@ -745,15 +745,15 @@ export default function VideoPlayer({
                     <h3 className="text-white text-2xl font-bold mb-6">Up Next</h3>
                     <div className="relative w-24 h-24 flex items-center justify-center mb-8">
                         <svg className="absolute inset-0 w-full h-full transform -rotate-90">
-                            <circle cx="48" cy="48" r="45" stroke="#3A3A3C" strokeWidth="6" fill="none" />
-                            <circle cx="48" cy="48" r="45" stroke="#E50914" strokeWidth="6" fill="none" 
+                            <circle cx="48" cy="48" r="45" stroke="#262A36" strokeWidth="6" fill="none" />
+                            <circle cx="48" cy="48" r="45" stroke="#F59E0B" strokeWidth="6" fill="none" 
                                 strokeDasharray="283" strokeDashoffset={283 - (283 * nextCountdown) / 5} 
                                 className="transition-all duration-1000 linear" />
                         </svg>
                         <span className="text-white text-3xl font-bold">{nextCountdown}</span>
                     </div>
                     <div className="flex gap-4">
-                        <Button onClick={playNextEpisode} className="bg-[#E50914] hover:bg-[#B00610] text-white px-8 rounded-full">Play Now</Button>
+                        <Button onClick={playNextEpisode} className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] px-8 rounded-full">Play Now</Button>
                         <Button onClick={cancelNextEpisode} variant="outline" className="text-white border-white/20 hover:bg-white/10 px-8 rounded-full">Cancel</Button>
                     </div>
                 </div>
@@ -761,11 +761,11 @@ export default function VideoPlayer({
 
             {/* MKV Compatibility Notice Banner */}
             {isOffline && (filePath?.toLowerCase().endsWith('.mkv') || offlineSrc?.toLowerCase().includes('.mkv')) && showControls && (
-                <div className="absolute top-6 left-1/2 transform -translate-x-1/2 bg-[#1C1C1E]/95 border border-[#E50914]/30 backdrop-blur-md px-4 py-2.5 rounded-xl flex items-center gap-3 shadow-2xl z-40 max-w-sm pointer-events-auto transition-all duration-300 hover:border-[#E50914]/60">
-                    <div className="w-2.5 h-2.5 rounded-full bg-[#E50914] animate-pulse shrink-0" />
+                <div className="absolute top-6 left-1/2 transform -translate-x-1/2 bg-[#111318]/95 border border-[#F59E0B]/30 backdrop-blur-md px-4 py-2.5 rounded-xl flex items-center gap-3 shadow-2xl z-40 max-w-sm pointer-events-auto transition-all duration-300 hover:border-[#F59E0B]/60">
+                    <div className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] animate-pulse shrink-0" />
                     <div className="flex-1 text-left">
                         <p className="text-white text-xs font-bold">MKV Playback Mode</p>
-                        <p className="text-[#AEAEB2] text-[10px] leading-normal font-medium">
+                        <p className="text-[#94A3B8] text-[10px] leading-normal font-medium">
                             If you hear audio but see a black screen, open in an external player instead.
                         </p>
                     </div>
@@ -777,7 +777,7 @@ export default function VideoPlayer({
                                 setShowPlayerModal(true);
                             }
                         }}
-                        className="text-[10px] font-bold text-white bg-[#E50914] hover:bg-[#B00610] px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
+                        className="text-[10px] font-bold text-white bg-[#F59E0B] hover:bg-[#D97706] px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
                     >
                         Open VLC/MPV
                     </button>
@@ -827,7 +827,7 @@ export default function VideoPlayer({
                         <div className="absolute top-6 right-6 pointer-events-auto">
                             <Button 
                                 onClick={playNextEpisode}
-                                className="bg-black/60 hover:bg-[#E50914] border border-white/10 text-white backdrop-blur-md rounded-lg gap-2 transition-colors"
+                                className="bg-black/60 hover:bg-[#F59E0B] border border-white/10 text-[#08090C] backdrop-blur-md rounded-lg gap-2 transition-colors"
                             >
                                 Next Episode <ArrowRight className="w-4 h-4" />
                             </Button>
@@ -844,7 +844,7 @@ export default function VideoPlayer({
                     >
                         {hoverTime !== null && (
                             <div 
-                                className="absolute bottom-full mb-2 bg-[#1C1C1E] text-white text-xs px-2 py-1 rounded pointer-events-none transform -translate-x-1/2 shadow-lg border border-[#3A3A3C]"
+                                className="absolute bottom-full mb-2 bg-[#111318] text-white text-xs px-2 py-1 rounded pointer-events-none transform -translate-x-1/2 shadow-lg border border-[#262A36]"
                                 style={{ left: `${hoverPos}%` }}
                             >
                                 {formatTime(hoverTime)}
@@ -860,7 +860,7 @@ export default function VideoPlayer({
                             )}
                             {/* Progress Bar */}
                             <div 
-                                className="absolute top-0 left-0 h-full bg-[#E50914] rounded-full"
+                                className="absolute top-0 left-0 h-full bg-[#F59E0B] rounded-full"
                                 style={{ width: `${progress}%` }}
                             >
                                 <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full opacity-0 group-hover:opacity-100 transform translate-x-1/2 shadow" />
@@ -871,7 +871,7 @@ export default function VideoPlayer({
                     {/* Controls Layout */}
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-4">
-                            <button onClick={togglePlay} className="text-white hover:text-[#E50914] transition-colors">
+                            <button onClick={togglePlay} className="text-white hover:text-[#F59E0B] transition-colors">
                                 {isPlaying ? <Pause className="w-6 h-6 fill-current" /> : <Play className="w-6 h-6 fill-current" />}
                             </button>
                             <button onClick={() => skip(-10)} className="text-white hover:text-white/70 transition-colors">
@@ -892,7 +892,7 @@ export default function VideoPlayer({
                                     step="0.05"
                                     value={isMuted ? 0 : volume}
                                     onChange={handleVolumeChange}
-                                    className="w-0 opacity-0 group-hover/volume:w-20 group-hover/volume:opacity-100 transition-all duration-300 origin-left accent-[#E50914] h-1"
+                                    className="w-0 opacity-0 group-hover/volume:w-20 group-hover/volume:opacity-100 transition-all duration-300 origin-left accent-[#F59E0B] h-1"
                                 />
                             </div>
 
@@ -904,7 +904,7 @@ export default function VideoPlayer({
                         <div className="flex items-center gap-4 relative">
                             {/* Playback Speed Menu */}
                             {showSpeedMenu && (
-                                <div className="absolute bottom-full right-0 mb-4 bg-[#1C1C1E] border border-[#3A3A3C] rounded-lg shadow-xl overflow-hidden min-w-[120px] z-50">
+                                <div className="absolute bottom-full right-0 mb-4 bg-[#111318] border border-[#262A36] rounded-lg shadow-xl overflow-hidden min-w-[120px] z-50">
                                     {[0.5, 0.75, 1, 1.25, 1.5, 2].map(speed => (
                                         <button
                                             key={speed}
@@ -913,7 +913,7 @@ export default function VideoPlayer({
                                                 if (videoRef.current) videoRef.current.playbackRate = speed;
                                                 setShowSpeedMenu(false);
                                             }}
-                                            className={`w-full text-left px-4 py-2 text-sm hover:bg-white/10 transition-colors ${playbackRate === speed ? 'text-[#E50914] font-bold bg-[#E50914]/10' : 'text-white'}`}
+                                            className={`w-full text-left px-4 py-2 text-sm hover:bg-white/10 transition-colors ${playbackRate === speed ? 'text-[#F59E0B] font-bold bg-[#F59E0B]/10' : 'text-white'}`}
                                         >
                                             {speed}x
                                         </button>
@@ -923,7 +923,7 @@ export default function VideoPlayer({
 
                             <button 
                                 onClick={() => setShowSpeedMenu(!showSpeedMenu)} 
-                                className={`text-sm font-bold transition-colors ${playbackRate !== 1 ? 'text-[#E50914]' : 'text-white hover:text-white/70'}`}
+                                className={`text-sm font-bold transition-colors ${playbackRate !== 1 ? 'text-[#F59E0B]' : 'text-white hover:text-white/70'}`}
                             >
                                 {playbackRate}x
                             </button>
@@ -940,7 +940,7 @@ export default function VideoPlayer({
                                     e.preventDefault();
                                     setShowPlayerModal(true);
                                 }}
-                                className="text-white hover:text-[#E50914] transition-colors pointer-events-auto" 
+                                className="text-white hover:text-[#F59E0B] transition-colors pointer-events-auto" 
                                 title={`Open in External Player (${preferredExternalPlayer === 'system' ? 'System Default' : preferredExternalPlayer === 'custom' ? 'Custom' : preferredExternalPlayer.toUpperCase()}) - Right click to change`}
                             >
                                 <ExternalLink className="w-5 h-5" />
@@ -961,22 +961,22 @@ export default function VideoPlayer({
             {/* Quick External Player Settings Modal */}
             {showPlayerModal && (
                 <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm pointer-events-auto">
-                    <div className="bg-[#1C1C1E] border border-[#3A3A3C] w-full max-w-md p-6 rounded-2xl shadow-2xl flex flex-col gap-6">
+                    <div className="bg-[#111318] border border-[#262A36] w-full max-w-md p-6 rounded-2xl shadow-2xl flex flex-col gap-6">
                         <div className="flex items-center justify-between">
                             <h3 className="text-white text-lg font-black tracking-tight flex items-center gap-2">
-                                <ExternalLink className="w-5 h-5 text-[#E50914]" />
+                                <ExternalLink className="w-5 h-5 text-[#F59E0B]" />
                                 External Player Settings
                             </h3>
                             <button 
                                 onClick={() => setShowPlayerModal(false)}
-                                className="text-[#AEAEB2] hover:text-white text-xs font-bold bg-[#2C2C2E] px-3 py-1 rounded-md"
+                                className="text-[#94A3B8] hover:text-white text-xs font-bold bg-[#191C24] px-3 py-1 rounded-md"
                             >
                                 Close
                             </button>
                         </div>
 
                         <div className="flex flex-col gap-3">
-                            <p className="text-[#AEAEB2] text-xs">
+                            <p className="text-[#94A3B8] text-xs">
                                 Configure which media player to launch when manually casting or as an automatic fallback when the built-in HTML5 engine fails.
                             </p>
                             
@@ -1007,25 +1007,25 @@ export default function VideoPlayer({
                                         }}
                                         className={`flex flex-col text-left p-3 rounded-xl border transition-all ${
                                             preferredExternalPlayer === p.id 
-                                                ? 'bg-[#E50914]/10 border-[#E50914]' 
-                                                : 'bg-[#2C2C2E]/50 border-transparent hover:border-[#3A3A3C]'
+                                                ? 'bg-[#F59E0B]/10 border-[#F59E0B]' 
+                                                : 'bg-[#191C24]/50 border-transparent hover:border-[#262A36]'
                                         }`}
                                     >
                                         <div className="flex items-center justify-between">
                                             <span className="text-white text-sm font-bold">{p.name}</span>
                                             {preferredExternalPlayer === p.id && (
-                                                <span className="w-2 h-2 rounded-full bg-[#E50914]" />
+                                                <span className="w-2 h-2 rounded-full bg-[#F59E0B]" />
                                             )}
                                         </div>
-                                        <span className="text-[#AEAEB2] text-[10px] mt-0.5">{p.desc}</span>
+                                        <span className="text-[#94A3B8] text-[10px] mt-0.5">{p.desc}</span>
                                     </button>
                                 ))}
                             </div>
 
                             {preferredExternalPlayer === 'custom' && (
-                                <div className="bg-[#2C2C2E]/30 border border-[#3A3A3C] p-3 rounded-xl flex flex-col gap-2 mt-1">
-                                    <span className="text-[#AEAEB2] text-[10px] font-bold uppercase tracking-wider">Executable Path</span>
-                                    <span className="text-white text-xs font-mono break-all bg-black/40 p-2 rounded-lg border border-[#3A3A3C]">
+                                <div className="bg-[#191C24]/30 border border-[#262A36] p-3 rounded-xl flex flex-col gap-2 mt-1">
+                                    <span className="text-[#94A3B8] text-[10px] font-bold uppercase tracking-wider">Executable Path</span>
+                                    <span className="text-white text-xs font-mono break-all bg-black/40 p-2 rounded-lg border border-[#262A36]">
                                         {customPlayerPath || "Not chosen yet"}
                                     </span>
                                     <Button
@@ -1042,7 +1042,7 @@ export default function VideoPlayer({
                                                 console.error(e);
                                             }
                                         }}
-                                        className="text-xs text-white border-[#3A3A3C] hover:bg-[#1C1C1E] self-start"
+                                        className="text-xs text-white border-[#262A36] hover:bg-[#111318] self-start"
                                     >
                                         Browse File System
                                     </Button>
@@ -1056,7 +1056,7 @@ export default function VideoPlayer({
                                 setShowPlayerModal(false);
                             }}
                             disabled={preferredExternalPlayer === 'custom' && !customPlayerPath}
-                            className="bg-[#E50914] hover:bg-[#B00610] text-white rounded-xl py-6 font-bold flex items-center justify-center gap-2 shadow-lg"
+                            className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] rounded-xl py-6 font-bold flex items-center justify-center gap-2 shadow-lg"
                         >
                             Launch External Player Now
                         </Button>

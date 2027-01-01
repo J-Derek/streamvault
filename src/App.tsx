@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { isDesktopTauri, isTauri } from "@/lib/platform";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
@@ -11,7 +12,6 @@ import {
 import Index from "./pages/Index.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Browse from "./pages/Browse.tsx";
-import Discover from "./pages/Discover.tsx";
 import Search from "./pages/Search.tsx";
 import TitleDetail from "./pages/TitleDetail.tsx";
 import Watchlist from "./pages/Watchlist.tsx";
@@ -27,12 +27,14 @@ import { useDownloadStore } from "./store/downloads";
 import SplashScreen from "@/components/layout/SplashScreen";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
-const queryClient = new QueryClient();
-
-const isTauri = !!(
-  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.TAURI_ENV_PLATFORM) ||
-  (typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window || 'isTauri' in window))
-);
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5 * 60 * 1000,
+      gcTime: 15 * 60 * 1000,
+    },
+  },
+});
 
 const MainLayout = ({ children }: { children: React.ReactNode }) => {
   const location = useLocation();
@@ -40,7 +42,7 @@ const MainLayout = ({ children }: { children: React.ReactNode }) => {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
-    if (!isTauri) return;
+    if (!isDesktopTauri) return;
 
     let unlistenResize: (() => void) | null = null;
 
@@ -116,14 +118,18 @@ const App = () => {
 
     // Native Torrent Engine is initialized automatically in Rust setup
 
-    // Defer sync to ensure core store is ready
-    const timer = setTimeout(() => {
-      useWatchlist.getState().syncWithDisk();
-      useDownloadStore.getState().syncWithDisk();
-    }, 500);
-
-    // Check for unfinished downloads after hydration + disk sync
-    const resumeTimer = setTimeout(() => {
+    // Deterministic async disk hydration before checking unfinished downloads
+    let cancelled = false;
+    const hydrateAndCheck = async () => {
+      try {
+        await Promise.all([
+          useWatchlist.getState().syncWithDisk(),
+          useDownloadStore.getState().syncWithDisk(),
+        ]);
+      } catch (err) {
+        console.error("Failed to hydrate stores from disk:", err);
+      }
+      if (cancelled) return;
       const state = useDownloadStore.getState();
       const unfinished = Object.entries(state.tasks).filter(
         ([_, t]) => t.status === 'downloading' || t.status === 'queued' || t.status === 'paused'
@@ -137,12 +143,13 @@ const App = () => {
         );
         setShowResumeDialog(true);
       }
-    }, 1200);
+    };
+    hydrateAndCheck();
 
     const handleGlobalF11 = async (e: KeyboardEvent) => {
       if (e.key === "F11") {
         e.preventDefault();
-        if (isTauri) {
+        if (isDesktopTauri) {
           try {
             const { getCurrentWindow } = await import("@tauri-apps/api/window");
             const appWindow = getCurrentWindow();
@@ -183,9 +190,8 @@ const App = () => {
 
     window.addEventListener("keydown", handleGlobalF11);
 
-    return () => { 
-      clearTimeout(timer); 
-      clearTimeout(resumeTimer); 
+    return () => {
+      cancelled = true;
       window.removeEventListener("keydown", handleGlobalF11);
     };
   }, []);
@@ -217,7 +223,6 @@ const App = () => {
               <Routes>
                 <Route path="/" element={<Index />} />
                 <Route path="/browse" element={<Browse />} />
-                <Route path="/discover" element={<Discover />} />
                 <Route path="/search" element={<Search />} />
                 <Route path="/title/:id" element={<TitleDetail />} />
                 <Route path="/watchlist" element={<Watchlist />} />
@@ -250,22 +255,27 @@ const App = () => {
               ))}
             </div>
             <AlertDialogFooter>
-              <AlertDialogAction
+              <AlertDialogCancel
                 onClick={() => {
                   const state = useDownloadStore.getState();
                   for (const pt of pendingTasks) state.removeTask(pt.key);
                   setShowResumeDialog(false);
                 }}
-                className="bg-[#E50914] hover:bg-[#B00610] text-white"
+                className="bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5"
               >
                 Dismiss All
-              </AlertDialogAction>
-              <AlertDialogCancel
-                onClick={() => setShowResumeDialog(false)}
-                className="bg-transparent border-[#3A3A3C] text-white hover:bg-white/5"
-              >
-                Resume All
               </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  setShowResumeDialog(false);
+                  if (window.location.pathname !== "/downloads") {
+                    window.location.assign("/downloads");
+                  }
+                }}
+                className="bg-[#E50914] hover:bg-[#B00610] text-white"
+              >
+                View Downloads
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

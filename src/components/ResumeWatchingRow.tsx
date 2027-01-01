@@ -152,7 +152,7 @@ const ResumeWatchingRow = () => {
   return (
     <section className="relative group/row px-4 md:px-8 mt-2 mb-6">
       <div className="flex items-center mb-4">
-        <Play className="w-5 h-5 text-[#E50914] fill-[#E50914] mr-2 shrink-0 animate-pulse" />
+        <Play className="w-5 h-5 text-[#F59E0B] fill-[#F59E0B] mr-2 shrink-0 animate-pulse" />
         <h2 className="text-lg md:text-xl font-bold text-white">Continue Watching</h2>
       </div>
 
@@ -160,7 +160,7 @@ const ResumeWatchingRow = () => {
         <Button
           variant="ghost"
           size="icon"
-          className="absolute left-0 top-1/2 -translate-y-1/2 z-30 bg-[#0D0D0D]/80 backdrop-blur-sm opacity-0 group-hover/row:opacity-100 transition-opacity hidden md:flex hover:bg-[#1C1C1E] text-white border border-[#3A3A3C]"
+          className="absolute left-0 top-1/2 -translate-y-1/2 z-30 bg-[#08090C]/80 backdrop-blur-sm opacity-0 group-hover/row:opacity-100 transition-opacity hidden md:flex hover:bg-[#111318] text-white border border-[#262A36]"
           onClick={() => scroll("left")}
         >
           <ChevronLeft className="w-5 h-5" />
@@ -168,7 +168,7 @@ const ResumeWatchingRow = () => {
         <Button
           variant="ghost"
           size="icon"
-          className="absolute right-0 top-1/2 -translate-y-1/2 z-30 bg-[#0D0D0D]/80 backdrop-blur-sm opacity-0 group-hover/row:opacity-100 transition-opacity hidden md:flex hover:bg-[#1C1C1E] text-white border border-[#3A3A3C]"
+          className="absolute right-0 top-1/2 -translate-y-1/2 z-30 bg-[#08090C]/80 backdrop-blur-sm opacity-0 group-hover/row:opacity-100 transition-opacity hidden md:flex hover:bg-[#111318] text-white border border-[#262A36]"
           onClick={() => scroll("right")}
         >
           <ChevronRight className="w-5 h-5" />
@@ -190,7 +190,7 @@ const ResumeWatchingRow = () => {
                   exit={{ opacity: 0, scale: 0.8, width: 0, marginRight: 0 }}
                   transition={{ duration: 0.25, ease: "easeOut" }}
                   onClick={() => handleCardClick(item)}
-                  className="group relative w-[130px] md:w-[160px] aspect-[2/3] shrink-0 rounded-lg overflow-hidden bg-[#1C1C1E] cursor-pointer shadow-lg hover:shadow-[0_8px_32px_rgba(0,0,0,0.6)] border border-[#3A3A3C]/40 flex flex-col justify-end"
+                  className="group relative w-[130px] md:w-[160px] aspect-[2/3] shrink-0 rounded-lg overflow-hidden bg-[#111318] cursor-pointer shadow-lg hover:shadow-[0_8px_32px_rgba(0,0,0,0.6)] border border-[#262A36]/40 flex flex-col justify-end"
                 >
                   {/* Poster Image */}
                   <img
@@ -201,7 +201,7 @@ const ResumeWatchingRow = () => {
                   />
 
                   {/* Gradient Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/95 via-[#0D0D0D]/30 to-transparent pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#08090C]/95 via-[#08090C]/30 to-transparent pointer-events-none" />
 
                   {/* Center Play Icon on Hover */}
                   <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
@@ -212,7 +212,7 @@ const ResumeWatchingRow = () => {
 
                   {/* S{season}E{episode} Pill (top-left) */}
                   {item.isEpisode && (
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider bg-[#E50914] text-white shadow-md z-10 border border-white/10 uppercase">
+                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider bg-[#F59E0B] text-[#08090C] shadow-md z-10 border border-white/10 uppercase">
                       S{item.season}E{item.episode}
                     </span>
                   )}
@@ -220,7 +220,7 @@ const ResumeWatchingRow = () => {
                   {/* X Button (top-right) */}
                   <button
                     onClick={(e) => handleRemove(e, item.filePath, item.key)}
-                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 hover:bg-[#E50914] transition-colors border border-white/10 text-white z-20 hover:scale-110 active:scale-95 duration-150"
+                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 hover:bg-[#F59E0B] transition-colors border border-white/10 text-[#08090C] z-20 hover:scale-110 active:scale-95 duration-150"
                     title="Remove from Continue Watching"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -232,16 +232,16 @@ const ResumeWatchingRow = () => {
                       {item.title}
                     </p>
                     {item.isEpisode && (
-                      <p className="text-[9px] font-bold text-[#AEAEB2] uppercase mt-0.5 tracking-wider">
+                      <p className="text-[9px] font-bold text-[#94A3B8] uppercase mt-0.5 tracking-wider">
                         Episode {item.episode}
                       </p>
                     )}
                   </div>
 
                   {/* Bottom Sleek Progress Bar */}
-                  <div className="absolute bottom-0 left-0 w-full h-1 bg-[#2C2C2E] z-10 pointer-events-none">
+                  <div className="absolute bottom-0 left-0 w-full h-1 bg-[#191C24] z-10 pointer-events-none">
                     <div
-                      className="h-full bg-[#E50914] transition-all duration-300"
+                      className="h-full bg-[#F59E0B] transition-all duration-300"
                       style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
                     />
                   </div>

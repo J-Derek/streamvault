@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 import { useDownloadStore, type DownloadTask } from "@/store/downloads";
 import { getOfflineStreamUrl, scanAndSyncLibrary } from "@/lib/downloads/manager";
 import MovieCard from "@/components/MovieCard";
@@ -75,7 +76,7 @@ const EngineStatusPill = ({
     <div
         className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border transition-colors ${ready
             ? "bg-[#34C759]/10 border-[#34C759]/20 text-[#34C759]"
-            : "bg-[#E50914]/10 border-[#E50914]/20 text-[#E50914]"
+            : "bg-[#F59E0B]/10 border-[#F59E0B]/20 text-[#F59E0B]"
             }`}
     >
         {ready ? (
@@ -107,17 +108,17 @@ const ActiveTaskCard = ({
 
     // Determine card status color and text
     const statusColor = isError
-        ? "text-[#E50914]"
+        ? "text-[#F59E0B]"
         : isQueued
-            ? "text-[#AEAEB2]"
+            ? "text-[#94A3B8]"
             : isStuck
                 ? "text-[#FF9F0A]"
                 : "text-[#00B4D8]";
 
     const progressBg = isError
-        ? "bg-[#E50914]"
+        ? "bg-[#F59E0B]"
         : isQueued
-            ? "bg-[#3A3A3C]"
+            ? "bg-[#262A36]"
             : isStuck
                 ? "bg-[#FF9F0A]"
                 : "bg-gradient-to-r from-[#00B4D8] to-[#BF5AF2]";
@@ -142,7 +143,7 @@ const ActiveTaskCard = ({
             {/* Cancel button */}
             <button
                 onClick={(e) => { e.stopPropagation(); onCancel(); }}
-                className="absolute top-2 right-2 p-1.5 bg-black/60 backdrop-blur-md rounded-lg text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#E50914] z-10"
+                className="absolute top-2 right-2 p-1.5 bg-black/60 backdrop-blur-md rounded-lg text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#F59E0B] z-10"
                 aria-label="Cancel download"
             >
                 <X className="w-3 h-3" />
@@ -156,8 +157,8 @@ const ActiveTaskCard = ({
                 ) : isQueued ? (
                     <>
                         <div className={`flex justify-between items-center text-[10px] font-black ${statusColor} uppercase tracking-wider`}>
-                            <span className="truncate mr-2 flex items-center gap-1 text-[#AEAEB2]">
-                                <Clock className="w-3 h-3 text-[#AEAEB2]" /> Waiting...
+                            <span className="truncate mr-2 flex items-center gap-1 text-[#94A3B8]">
+                                <Clock className="w-3 h-3 text-[#94A3B8]" /> Waiting...
                             </span>
                             <span>0%</span>
                         </div>
@@ -228,28 +229,28 @@ const OfflineCard = ({
                             e.stopPropagation();
                             setIsDeleteDialogOpen(true);
                         }}
-                        className="absolute top-2 right-2 p-1.5 bg-black/60 backdrop-blur-md rounded-lg text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#E50914] z-10"
+                        className="absolute top-2 right-2 p-1.5 bg-black/60 backdrop-blur-md rounded-lg text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[#F59E0B] z-10"
                         aria-label="Delete download"
                     >
                         <Trash2 className="w-3 h-3" />
                     </button>
                 </AlertDialogTrigger>
-                <AlertDialogContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white">
+                <AlertDialogContent className="bg-[#111318] border-[#262A36] text-white">
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete from Library?</AlertDialogTitle>
-                        <AlertDialogDescription className="text-[#AEAEB2]">
+                        <AlertDialogDescription className="text-[#94A3B8]">
                             Are you sure you want to permanently delete "{task.media.title}"? This action will remove the downloaded file from your device and cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel
-                            className="bg-transparent border-[#3A3A3C] text-white hover:bg-white/5 hover:text-white"
+                            className="bg-transparent border-[#262A36] text-white hover:bg-white/5 hover:text-white"
                             onClick={(e) => e.stopPropagation()}
                         >
                             Keep
                         </AlertDialogCancel>
                         <AlertDialogAction
-                            className="bg-[#E50914] hover:bg-[#B00610] text-white"
+                            className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C]"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onDelete();
@@ -270,7 +271,7 @@ const OfflineCard = ({
                 {isTauri && (
                     <button
                         onClick={(e) => { e.stopPropagation(); openInExternalPlayer(task.media.id, task, toast); }}
-                        className="text-[10px] font-bold text-[#AEAEB2] hover:text-[#E50914] uppercase flex items-center gap-1 transition-colors"
+                        className="text-[10px] font-bold text-[#94A3B8] hover:text-[#F59E0B] uppercase flex items-center gap-1 transition-colors"
                         title="Play in VLC"
                     >
                         <PlaySquare className="w-3 h-3" />
@@ -412,7 +413,7 @@ const SeasonSection = ({
 
     return (
         <div className="px-4 py-3">
-            <p className="text-[10px] font-bold text-[#636366] uppercase tracking-wider mb-3">
+            <p className="text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-3">
                 Season {season}
             </p>
             <div className="flex flex-col gap-3">
@@ -437,19 +438,19 @@ const SeasonSection = ({
                     return (
                         <div
                             key={ep.episodeKey || ep.taskKey}
-                            className="flex gap-4 p-3 rounded-lg bg-black/20 border border-[#3A3A3C]/40 hover:bg-white/[0.02] transition-colors relative"
+                            className="flex gap-4 p-3 rounded-lg bg-black/20 border border-[#262A36]/40 hover:bg-white/[0.02] transition-colors relative"
                         >
                             {/* Still Image / Progress Bar */}
                             {!ep.isCompleted ? (
-                                <div className="w-24 h-[54px] rounded-md overflow-hidden bg-black/40 border border-[#3A3A3C] flex flex-col justify-center px-2 shrink-0">
+                                <div className="w-24 h-[54px] rounded-md overflow-hidden bg-black/40 border border-[#262A36] flex flex-col justify-center px-2 shrink-0">
                                     {ep.task.status === 'queued' ? (
                                         <>
-                                            <div className="flex justify-between text-[8px] font-black text-[#636366] uppercase mb-1">
+                                            <div className="flex justify-between text-[8px] font-black text-[#64748B] uppercase mb-1">
                                                 <span>0%</span>
                                                 <span className="truncate max-w-[50px]">Queued</span>
                                             </div>
                                             <div className="w-full h-1 bg-white/5 rounded-full overflow-hidden">
-                                                <div className="h-full bg-[#3A3A3C]" style={{ width: '0%' }} />
+                                                <div className="h-full bg-[#262A36]" style={{ width: '0%' }} />
                                             </div>
                                         </>
                                     ) : (
@@ -471,8 +472,8 @@ const SeasonSection = ({
                                     className="w-24 h-[54px] aspect-video object-cover rounded-md shrink-0 bg-black/40"
                                 />
                             ) : (
-                                <div className="w-24 h-[54px] aspect-video rounded-md bg-[#1C1C1E] border border-[#3A3A3C] flex items-center justify-center shrink-0">
-                                    <Tv className="w-4 h-4 text-[#636366]" />
+                                <div className="w-24 h-[54px] aspect-video rounded-md bg-[#111318] border border-[#262A36] flex items-center justify-center shrink-0">
+                                    <Tv className="w-4 h-4 text-[#64748B]" />
                                 </div>
                             )}
 
@@ -483,14 +484,14 @@ const SeasonSection = ({
                                     <h4 className="text-white text-sm font-semibold truncate">
                                         E{ep.episodeNum} · {epDetails.name}
                                     </h4>
-                                    <span className="text-[#636366] text-[10px] font-bold shrink-0">
+                                    <span className="text-[#64748B] text-[10px] font-bold shrink-0">
                                         {ep.sizeText}
                                     </span>
                                 </div>
 
                                 {/* Bottom Row: Overview | Actions */}
                                 <div className="flex justify-between items-center gap-4 mt-1">
-                                    <p className="text-[#AEAEB2] text-xs line-clamp-2 flex-1 leading-tight">
+                                    <p className="text-[#94A3B8] text-xs line-clamp-2 flex-1 leading-tight">
                                         {epDetails.overview || "No description available."}
                                     </p>
                                     <div className="flex items-center gap-3 shrink-0">
@@ -498,14 +499,14 @@ const SeasonSection = ({
                                             <>
                                                 <button
                                                     onClick={handlePlay}
-                                                    className="text-[#E50914] hover:text-white transition-colors p-1"
+                                                    className="text-[#F59E0B] hover:text-white transition-colors p-1"
                                                     aria-label="Play episode"
                                                 >
                                                     <Play className="w-3.5 h-3.5 fill-current" />
                                                 </button>
                                                 <button
                                                     onClick={() => removeEpisodeDownload(ep.episodeKey!)}
-                                                    className="text-[#636366] hover:text-[#E50914] transition-colors p-1"
+                                                    className="text-[#64748B] hover:text-[#F59E0B] transition-colors p-1"
                                                     aria-label="Delete episode"
                                                 >
                                                     <Trash2 className="w-3.5 h-3.5" />
@@ -514,7 +515,7 @@ const SeasonSection = ({
                                         ) : (
                                             <button
                                                 onClick={() => removeTask(ep.taskKey!)}
-                                                className="text-[#636366] hover:text-[#E50914] transition-colors p-1"
+                                                className="text-[#64748B] hover:text-[#F59E0B] transition-colors p-1"
                                                 aria-label="Cancel download"
                                             >
                                                 <X className="w-3.5 h-3.5" />
@@ -587,7 +588,7 @@ const SeriesCard = ({ group }: { group: SeriesGroup }) => {
     const seasonsText = seasonsList.length === 1 ? `Season ${seasonsList[0]}` : `${seasonsList.length} Seasons`;
 
     return (
-        <div className="bg-[#1C1C1E] rounded-xl border border-[#3A3A3C] overflow-hidden transition-colors">
+        <div className="bg-[#111318] rounded-xl border border-[#262A36] overflow-hidden transition-colors">
             {/* Header / Collapsed View */}
             <div
                 onClick={() => setExpanded(!expanded)}
@@ -599,11 +600,11 @@ const SeriesCard = ({ group }: { group: SeriesGroup }) => {
                         <img
                             src={`https://image.tmdb.org/t/p/w185${posterPath}`}
                             alt={group.title}
-                            className="w-16 aspect-[2/3] object-cover rounded-lg shrink-0 border border-[#3A3A3C] bg-black/40"
+                            className="w-16 aspect-[2/3] object-cover rounded-lg shrink-0 border border-[#262A36] bg-black/40"
                         />
                     ) : (
-                        <div className="w-16 aspect-[2/3] rounded-lg bg-[#1D1D1F] border border-[#3A3A3C] flex items-center justify-center shrink-0">
-                            <Tv className="w-6 h-6 text-[#636366]" />
+                        <div className="w-16 aspect-[2/3] rounded-lg bg-[#1D1D1F] border border-[#262A36] flex items-center justify-center shrink-0">
+                            <Tv className="w-6 h-6 text-[#64748B]" />
                         </div>
                     )}
 
@@ -612,7 +613,7 @@ const SeriesCard = ({ group }: { group: SeriesGroup }) => {
                         <h3 className="text-white text-base font-bold truncate leading-tight">
                             {group.title}
                         </h3>
-                        <p className="text-[#AEAEB2] text-xs font-medium mt-1 leading-none">
+                        <p className="text-[#94A3B8] text-xs font-medium mt-1 leading-none">
                             {seasonsText} · {completedCount} episode{completedCount > 1 ? 's' : ''} · {sizeText}
                         </p>
                         
@@ -627,7 +628,7 @@ const SeriesCard = ({ group }: { group: SeriesGroup }) => {
                                         const ep = m ? m[2] : '1';
                                         navigate(`/watch/${group.showId}?type=tv&offline=true&s=${s}&e=${ep}`);
                                     }}
-                                    className="mt-3 bg-[#E50914] hover:bg-[#B00610] text-white flex items-center gap-1.5 h-8 px-4 rounded-md text-xs font-semibold transition-colors"
+                                    className="mt-3 bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] flex items-center gap-1.5 h-8 px-4 rounded-md text-xs font-semibold transition-colors"
                                 >
                                     <Play className="w-3.5 h-3.5 fill-current" />
                                     Play First
@@ -654,20 +655,20 @@ const SeriesCard = ({ group }: { group: SeriesGroup }) => {
                                     }
                                 }
                             }}
-                            className="text-[#636366] hover:text-[#E50914] transition-colors p-1"
+                            className="text-[#64748B] hover:text-[#F59E0B] transition-colors p-1"
                             title="Delete entire show"
                             aria-label="Delete entire show"
                         >
                             <Trash2 className="w-4 h-4" />
                         </button>
                     )}
-                    {expanded ? <ChevronDown className="w-5 h-5 text-[#AEAEB2]" /> : <ChevronRight className="w-5 h-5 text-[#AEAEB2]" />}
+                    {expanded ? <ChevronDown className="w-5 h-5 text-[#94A3B8]" /> : <ChevronRight className="w-5 h-5 text-[#94A3B8]" />}
                 </div>
             </div>
 
             {/* Expanded List */}
             {expanded && (
-                <div className="border-t border-[#3A3A3C] divide-y divide-[#3A3A3C]/50">
+                <div className="border-t border-[#262A36] divide-y divide-[#262A36]/50">
                     {seasonsList.map((seasonNum) => {
                         const seasonStr = String(seasonNum);
                         const eps = group.episodes.filter(ep => {
@@ -726,6 +727,7 @@ const DownloadsPage = () => {
     // Removed auto-start engine on mount to prevent unnecessary background processes.
 
     useEffect(() => {
+        if (!isTauri) return;
         // Automatically scan and sync library on mount to clean up orphans instantly
         scanAndSyncLibrary().catch(e => console.error("On-mount library scan failed:", e));
     }, []);
@@ -816,7 +818,7 @@ const DownloadsPage = () => {
     const totalSizeGB = (totalSizeBytes / (1024 ** 3)).toFixed(1);
 
     return (
-        <div className="min-h-screen bg-[#0D0D0D] text-white">
+        <div className="min-h-screen bg-[#08090C] text-white">
             <Navbar />
             <div className="pt-24 pb-20 px-4 md:px-8 max-w-[1400px] mx-auto">
 
@@ -827,14 +829,14 @@ const DownloadsPage = () => {
                             variant="ghost"
                             size="icon"
                             onClick={() => navigate(-1)}
-                            className="w-10 h-10 rounded-full bg-[#1C1C1E] border border-[#3A3A3C] text-[#AEAEB2] hover:text-white"
+                            className="w-10 h-10 rounded-full bg-[#111318] border border-[#262A36] text-[#94A3B8] hover:text-white"
                             aria-label="Go back"
                         >
                             <ChevronLeft className="w-5 h-5" />
                         </Button>
                         <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-xl bg-[#E50914]/10 flex items-center justify-center border border-[#E50914]/20">
-                                <Download className="w-6 h-6 text-[#E50914]" />
+                            <div className="w-12 h-12 rounded-xl bg-[#F59E0B]/10 flex items-center justify-center border border-[#F59E0B]/20">
+                                <Download className="w-6 h-6 text-[#F59E0B]" />
                             </div>
                             <div>
                                 <div className="flex items-center gap-4">
@@ -842,33 +844,43 @@ const DownloadsPage = () => {
                                     <div className="flex items-center gap-2">
                                         <button
                                             onClick={() => setView('grid')}
+                                            title="Grid view"
+                                            aria-label="Grid view"
                                             className={`p-2 rounded-lg transition-colors ${
                                                 view === 'grid'
-                                                    ? 'bg-[#E50914]/10 text-[#E50914]'
-                                                    : 'text-[#636366] hover:text-white'
+                                                    ? 'bg-[#F59E0B]/10 text-[#F59E0B]'
+                                                    : 'text-[#64748B] hover:text-white'
                                             }`}
                                         >
                                             <LayoutGrid className="w-4 h-4" />
                                         </button>
                                         <button
                                             onClick={() => setView('list')}
+                                            title="List view"
+                                            aria-label="List view"
                                             className={`p-2 rounded-lg transition-colors ${
                                                 view === 'list'
-                                                    ? 'bg-[#E50914]/10 text-[#E50914]'
-                                                    : 'text-[#636366] hover:text-white'
+                                                    ? 'bg-[#F59E0B]/10 text-[#F59E0B]'
+                                                    : 'text-[#64748B] hover:text-white'
                                             }`}
                                         >
                                             <List className="w-4 h-4" />
                                         </button>
                                     </div>
                                 </div>
-                                <p className="text-[#AEAEB2] text-sm font-medium">Your offline library</p>
+                                <p className="text-[#94A3B8] text-sm font-medium">Your offline library</p>
                             </div>
                         </div>
                     </div>
 
                     <div className="flex items-center gap-3 flex-wrap">
-                        <EngineStatusPill ready={p2pEngineReady} liveGlobalPeers={globalStats?.live_peers} />
+                        {isTauri ? (
+                            <EngineStatusPill ready={p2pEngineReady} liveGlobalPeers={globalStats?.live_peers} />
+                        ) : (
+                            <div className="px-3 py-1.5 rounded-full text-[11px] font-semibold border border-white/10 bg-[#111318] text-[#94A3B8]">
+                                Web Preview · Offline downloads require Desktop or Android app
+                            </div>
+                        )}
 
                         {!p2pEngineReady && isTauri && (
                             <Button
@@ -891,12 +903,12 @@ const DownloadsPage = () => {
                                 <Button
                                     onClick={handleStopEngine}
                                     size="sm"
-                                    className="h-8 px-3 gap-1.5 bg-[#E50914]/10 hover:bg-[#E50914]/20 text-[#E50914] border border-[#E50914]/20 rounded-full text-[10px] font-black uppercase tracking-widest"
+                                    className="h-8 px-3 gap-1.5 bg-[#F59E0B]/10 hover:bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/20 rounded-full text-[10px] font-black uppercase tracking-widest"
                                 >
                                     <Power className="w-3 h-3" />
                                     Stop Engine
                                 </Button>
-                                <div className="flex items-center gap-2 bg-[#1C1C1E] border border-[#3A3A3C] px-4 py-2 rounded-xl">
+                                <div className="flex items-center gap-2 bg-[#111318] border border-[#262A36] px-4 py-2 rounded-xl">
                                     <Activity className="w-4 h-4 text-[#34C759]" />
                                     <span className="text-xs font-bold text-[#34C759] uppercase tracking-widest">
                                         {Math.floor((globalStats?.uptime_seconds ?? 0) / 60)}m uptime
@@ -910,14 +922,14 @@ const DownloadsPage = () => {
                 {/* ── Empty State ── */}
                 {isEmpty && (
                     <div className="flex flex-col items-center justify-center py-32 text-center animate-in fade-in max-w-md mx-auto">
-                        <div className="w-20 h-20 rounded-full bg-[#1C1C1E] flex items-center justify-center mb-6 border border-[#3A3A3C]/40 shadow-[0_8px_30px_rgb(0,0,0,0.4)]">
-                            <HardDrive className="w-10 h-10 text-[#636366]" />
+                        <div className="w-20 h-20 rounded-full bg-[#111318] flex items-center justify-center mb-6 border border-[#262A36]/40 shadow-[0_8px_30px_rgb(0,0,0,0.4)]">
+                            <HardDrive className="w-10 h-10 text-[#64748B]" />
                         </div>
                         <h2 className="text-xl font-bold mb-2 text-white">No Downloads Found</h2>
-                        <p className="text-[#AEAEB2] text-sm max-w-sm mb-8 leading-relaxed">
+                        <p className="text-[#94A3B8] text-sm max-w-sm mb-8 leading-relaxed">
                             Your offline library is currently empty. Explore trending movies and shows, and save them directly to your device to watch without internet.
                         </p>
-                        <Button asChild className="bg-[#E50914] hover:bg-[#B00610] text-white px-8 h-11 rounded-md text-sm font-semibold transition-all shadow-[0_4px_14px_rgba(229,9,20,0.4)] hover:shadow-[0_6px_20px_rgba(229,9,20,0.6)]">
+                        <Button asChild className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] px-8 h-11 rounded-md text-sm font-semibold transition-all shadow-[0_4px_14px_rgba(229,9,20,0.4)] hover:shadow-[0_6px_20px_rgba(229,9,20,0.6)]">
                             <Link to="/">Explore Trending Content</Link>
                         </Button>
                     </div>
@@ -927,12 +939,12 @@ const DownloadsPage = () => {
                 {regularTasks.length > 0 && (
                     <section className="mb-12">
                         <div className="flex items-center justify-between mb-5">
-                            <h2 className="text-sm font-black uppercase tracking-widest text-[#AEAEB2]">
+                            <h2 className="text-sm font-black uppercase tracking-widest text-[#94A3B8]">
                                 Active Queue · {regularTasks.length}
                             </h2>
                             <button
                                 onClick={clearTasks}
-                                className="text-[11px] font-bold text-[#E50914]/60 hover:text-[#E50914] uppercase tracking-widest transition-colors"
+                                className="text-[11px] font-bold text-[#F59E0B]/60 hover:text-[#F59E0B] uppercase tracking-widest transition-colors"
                             >
                                 Clear All
                             </button>
@@ -955,18 +967,18 @@ const DownloadsPage = () => {
                     <section>
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 border-b border-white/5 pb-4">
                             <div className="flex items-center gap-6">
-                                <h2 className="text-sm font-black uppercase tracking-widest text-[#AEAEB2]">
+                                <h2 className="text-sm font-black uppercase tracking-widest text-[#94A3B8]">
                                     Offline Library
                                 </h2>
                                 
                                 {/* Tabs */}
-                                <div className="flex items-center gap-1.5 bg-[#1C1C1E] p-1 rounded-xl border border-[#3A3A3C]">
+                                <div className="flex items-center gap-1.5 bg-[#111318] p-1 rounded-xl border border-[#262A36]">
                                     <button
                                         onClick={() => setActiveTab('all')}
                                         className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1 ${
                                             activeTab === 'all'
-                                                ? 'bg-[#E50914] text-white shadow-md shadow-[#E50914]/20'
-                                                : 'text-[#AEAEB2] hover:text-white'
+                                                ? 'bg-[#F59E0B] text-[#08090C] shadow-md shadow-[#F59E0B]/20'
+                                                : 'text-[#94A3B8] hover:text-white'
                                         }`}
                                     >
                                         All ({offlineIds.length + seriesGroups.size})
@@ -975,8 +987,8 @@ const DownloadsPage = () => {
                                         onClick={() => setActiveTab('movies')}
                                         className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 ${
                                             activeTab === 'movies'
-                                                ? 'bg-[#E50914] text-white shadow-md shadow-[#E50914]/20'
-                                                : 'text-[#AEAEB2] hover:text-white'
+                                                ? 'bg-[#F59E0B] text-[#08090C] shadow-md shadow-[#F59E0B]/20'
+                                                : 'text-[#94A3B8] hover:text-white'
                                         }`}
                                     >
                                         <Film className="w-3 h-3" />
@@ -986,8 +998,8 @@ const DownloadsPage = () => {
                                         onClick={() => setActiveTab('tv')}
                                         className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 ${
                                             activeTab === 'tv'
-                                                ? 'bg-[#E50914] text-white shadow-md shadow-[#E50914]/20'
-                                                : 'text-[#AEAEB2] hover:text-white'
+                                                ? 'bg-[#F59E0B] text-[#08090C] shadow-md shadow-[#F59E0B]/20'
+                                                : 'text-[#94A3B8] hover:text-white'
                                         }`}
                                     >
                                         <Tv className="w-3 h-3" />
@@ -1001,7 +1013,7 @@ const DownloadsPage = () => {
                                 disabled={scanning}
                                 size="sm"
                                 variant="outline"
-                                className="h-8 text-[10px] uppercase font-bold tracking-widest bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5 self-end md:self-auto"
+                                className="h-8 text-[10px] uppercase font-bold tracking-widest bg-transparent border-[#262A36] text-[#94A3B8] hover:text-white hover:bg-white/5 self-end md:self-auto"
                             >
                                 {scanning ? <Loader2 className="w-3 h-3 mr-1.5 animate-spin" /> : null}
                                 {scanning ? "Scanning..." : "Scan Library"}
@@ -1031,8 +1043,8 @@ const DownloadsPage = () => {
                                                     `/watch/${task.media.id}?offline=true`
                                                 )}
                                                 className="flex items-center gap-4 p-3 
-                                                rounded-xl bg-[#1C1C1E] border border-[#3A3A3C]
-                                                hover:border-[#E50914]/50 cursor-pointer 
+                                                rounded-xl bg-[#111318] border border-[#262A36]
+                                                hover:border-[#F59E0B]/50 cursor-pointer 
                                                 transition-colors"
                                             >
                                                 <img
@@ -1044,14 +1056,14 @@ const DownloadsPage = () => {
                                                     <p className="text-white font-semibold truncate">
                                                         {task.media.title}
                                                     </p>
-                                                    <p className="text-[#636366] text-xs mt-0.5">
+                                                    <p className="text-[#64748B] text-xs mt-0.5">
                                                         {task.media.year} • {
                                                             ((task.size ?? 0) / (1024*1024*1024))
                                                             .toFixed(2)
                                                         } GB
                                                     </p>
                                                 </div>
-                                                <Play className="w-4 h-4 text-[#636366] shrink-0" />
+                                                <Play className="w-4 h-4 text-[#64748B] shrink-0" />
                                             </div>
                                         );
                                     })}
@@ -1075,6 +1087,7 @@ const DownloadsPage = () => {
                 taskKey={selectedTaskKey}
                 onClose={() => setSelectedTaskKey(null)}
             />
+            <Footer />
         </div>
     );
 };

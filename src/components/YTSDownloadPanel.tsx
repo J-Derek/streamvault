@@ -55,35 +55,35 @@ export function YTSDownloadPanel({ imdbId, media }: Props) {
                 className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-white/[0.04] transition-colors"
             >
                 <div className="flex items-center gap-2">
-                    <Download className="w-3.5 h-3.5 text-[#E50914]" />
+                    <Download className="w-3.5 h-3.5 text-[#F59E0B]" />
                     <span className="text-[11px] font-black uppercase tracking-widest text-white/70">
                         Download · YTS Quality Options
                     </span>
                 </div>
                 {expanded ? (
-                    <ChevronUp className="w-3.5 h-3.5 text-[#636366]" />
+                    <ChevronUp className="w-3.5 h-3.5 text-[#64748B]" />
                 ) : (
-                    <ChevronDown className="w-3.5 h-3.5 text-[#636366]" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
                 )}
             </button>
 
             {expanded && (
                 <div className="px-3 pb-3 space-y-1.5 border-t border-white/[0.05] pt-2">
                     {!imdbId && (
-                        <p className="text-[#636366] text-xs py-2">No IMDB ID available for this title.</p>
+                        <p className="text-[#64748B] text-xs py-2">No IMDB ID available for this title.</p>
                     )}
 
                     {isLoading && (
                         <div className="flex items-center gap-2 py-2">
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#636366]" />
-                            <span className="text-[#636366] text-xs">Checking YTS catalogue…</span>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#64748B]" />
+                            <span className="text-[#64748B] text-xs">Checking YTS catalogue…</span>
                         </div>
                     )}
 
                     {isError || data?.error ? (
                         <div className="flex items-center gap-2 py-2">
                             <AlertCircle className="w-3.5 h-3.5 text-[#FF9F0A]" />
-                            <span className="text-[#636366] text-xs">
+                            <span className="text-[#64748B] text-xs">
                                 {data?.error ?? 'Not available on YTS'}
                             </span>
                         </div>
@@ -91,7 +91,7 @@ export function YTSDownloadPanel({ imdbId, media }: Props) {
 
                     {torrents.length > 0 && (
                         <>
-                            <p className="text-[#636366] text-[10px] font-semibold uppercase tracking-widest pt-1 pb-0.5">
+                            <p className="text-[#64748B] text-[10px] font-semibold uppercase tracking-widest pt-1 pb-0.5">
                                 Select quality to download
                             </p>
                             {torrents.map(t => (
@@ -121,7 +121,7 @@ export function YTSDownloadPanel({ imdbId, media }: Props) {
 
                                     {/* Download icon / spinner */}
                                     <div className="shrink-0 w-6 h-6 rounded flex items-center justify-center
-                                  text-[#E50914] hover:bg-[#E50914]/10 transition-colors">
+                                  text-[#F59E0B] hover:bg-[#F59E0B]/10 transition-colors">
                                         {downloading === t.quality ? (
                                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                         ) : (
@@ -130,7 +130,7 @@ export function YTSDownloadPanel({ imdbId, media }: Props) {
                                     </div>
                                 </button>
                             ))}
-                            <p className="text-[#636366] text-[9px] pt-1 opacity-60">
+                            <p className="text-[#64748B] text-[9px] pt-1 opacity-60">
                                 Downloads are sourced from YTS and processed inside the app — no torrent files.
                             </p>
                         </>

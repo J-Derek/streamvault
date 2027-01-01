@@ -39,9 +39,9 @@ const MoodGrid = ({ selected, onToggle }: MoodGridProps) => {
                     <button
                         key={mood.label}
                         onClick={() => onToggle(mood.label)}
-                        className={`relative flex flex-col items-center justify-center gap-3 h-[140px] rounded-xl border transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E50914] ${isSelected
-                                ? "bg-[#E50914] border-[#E50914] scale-[1.02]"
-                                : "bg-[#1C1C1E] border-[#3A3A3C] hover:border-[#E50914] hover:scale-[1.02]"
+                        className={`relative flex flex-col items-center justify-center gap-3 h-[140px] rounded-xl border transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] ${isSelected
+                                ? "bg-[#F59E0B] border-[#F59E0B] scale-[1.02]"
+                                : "bg-[#111318] border-[#262A36] hover:border-[#F59E0B] hover:scale-[1.02]"
                             }`}
                     >
                         {isSelected && (

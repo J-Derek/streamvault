@@ -11,6 +11,9 @@ export default defineConfig(({ mode }) => ({
     port: 8082,
     strictPort: true,
     host: process.env.TAURI_DEV_HOST || false,
+    watch: {
+      ignored: ["**/src-tauri/**"],
+    },
     hmr: {
       overlay: false,
       protocol: "ws",

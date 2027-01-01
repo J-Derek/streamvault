@@ -84,7 +84,7 @@ export const TorrentSelector: React.FC<TorrentSelectorProps> = ({
     if (error) {
         return (
             <div className="flex flex-col items-center justify-center gap-4 p-12 text-center max-w-sm mx-auto">
-                <AlertCircle className="w-10 h-10 text-[#E50914]/50" />
+                <AlertCircle className="w-10 h-10 text-[#F59E0B]/50" />
                 <p className="text-white font-bold text-lg">Discovery Failed</p>
                 <p className="text-white/40 text-sm">{error}</p>
                 <Button variant="outline" onClick={() => window.location.reload()} className="mt-4">Retry Search</Button>
@@ -110,7 +110,7 @@ export const TorrentSelector: React.FC<TorrentSelectorProps> = ({
                         <Zap className="w-6 h-6 text-[#00B4D8] fill-[#00B4D8]/20" />
                         Select Quality
                     </h3>
-                    <p className="text-[#AEAEB2] text-xs font-medium uppercase tracking-wider mt-1">Found {streams.length} optimized P2P nodes</p>
+                    <p className="text-[#94A3B8] text-xs font-medium uppercase tracking-wider mt-1">Found {streams.length} optimized P2P nodes</p>
                 </div>
             </div>
 
@@ -122,7 +122,7 @@ export const TorrentSelector: React.FC<TorrentSelectorProps> = ({
                             onClick={() => onSelect({ infoHash: s.infoHash, fileIdx: s.fileIdx })}
                             className={cn(
                                 "group relative overflow-hidden flex items-center gap-4 p-4 rounded-2xl transition-all duration-300",
-                                "bg-[#1C1C1E]/50 border border-white/5 hover:bg-[#2C2C2E]/80 hover:border-[#00B4D8]/50 hover:scale-[1.02] active:scale-[0.98]",
+                                "bg-[#111318]/50 border border-white/5 hover:bg-[#191C24]/80 hover:border-[#00B4D8]/50 hover:scale-[1.02] active:scale-[0.98]",
                                 "backdrop-blur-xl text-left"
                             )}
                         >
@@ -154,7 +154,7 @@ export const TorrentSelector: React.FC<TorrentSelectorProps> = ({
                                         <div className="flex items-center gap-1">
                                             <Signal className={cn(
                                                 "w-3 h-3",
-                                                s.seeds > 50 ? "text-[#34C759]" : s.seeds > 10 ? "text-[#F5C518]" : "text-[#AEAEB2]"
+                                                s.seeds > 50 ? "text-[#34C759]" : s.seeds > 10 ? "text-[#F5C518]" : "text-[#94A3B8]"
                                             )} />
                                             <span className="text-[10px] text-white/50 font-medium">{s.seeds} Peers</span>
                                         </div>

@@ -19,7 +19,7 @@ interface SettingsState {
 export const useSettingsStore = create<SettingsState>()(
     persist(
         (set) => ({
-            defaultQuality: '720p',
+            defaultQuality: '1080p',
             preferredSource: 'ask',
             preferredExternalPlayer: 'system',
             customPlayerPath: '',

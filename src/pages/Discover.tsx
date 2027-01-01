@@ -7,7 +7,16 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence, useMotionValue, useTransform, useAnimation } from "framer-motion";
 import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 import MovieCard from "@/components/MovieCard";
+import {
+    type ModeId,
+    MODES,
+    MOODS,
+    CURATED_KEYWORDS,
+    REGIONS,
+    COUNTRIES,
+} from "@/components/discover/constants";
 import { useWatchlist } from "@/store/watchlist";
 import { 
     discoverContent, getGenres, getTrending, searchKeywords, 
@@ -16,157 +25,7 @@ import {
 import { normalizeMedia, type StreamVaultMedia } from "@/lib/tmdb-types";
 import { Skeleton } from "@/components/ui/skeleton";
 
-// ─── TYPES & CONFIGS ─────────────────────────────────────────
-
-type ModeId = "mood" | "swipe" | "hidden-gems" | "for-you" | "keywords" | "trending";
-
-const MODES = [
-    { id: "mood" as ModeId, label: "Mood", icon: Compass, color: "#E50914" },
-    { id: "swipe" as ModeId, label: "Swipe", icon: Heart, color: "#34C759" },
-    { id: "hidden-gems" as ModeId, label: "Hidden Gems", icon: Diamond, color: "#00B4D8" },
-    { id: "for-you" as ModeId, label: "For You", icon: Sparkles, color: "#BF5AF2" },
-    { id: "keywords" as ModeId, label: "Keywords", icon: Hash, color: "#FF9F0A" },
-    { id: "trending" as ModeId, label: "Trending", icon: Flame, color: "#F5C518" },
-];
-
-const MOODS = [
-    {
-        name: "Dark & Gritty",
-        genres: [80, 53], // Crime, Thriller
-        sort: "popularity.desc",
-        backdrop: "/dq186Kpg83qnJ7hkzfsnM4wPjgg.jpg", // The Dark Knight
-        gradient: "from-red-950/80 via-zinc-900/40 to-[#0D0D0D]",
-        glow: "border-red-600 shadow-[0_0_20px_rgba(229,9,20,0.4)]"
-    },
-    {
-        name: "Feel Good",
-        genres: [35, 10751], // Comedy, Family
-        sort: "vote_average.desc",
-        backdrop: "/3R3uu79g27Uv4r2cRjA545v7P6l.jpg", // La La Land
-        gradient: "from-yellow-700/80 via-orange-800/40 to-[#0D0D0D]",
-        glow: "border-yellow-500 shadow-[0_0_20px_rgba(245,197,24,0.4)]"
-    },
-    {
-        name: "Mind Bending",
-        genres: [9648, 878], // Mystery, Sci-Fi
-        sort: "popularity.desc",
-        backdrop: "/8s4h9VnIEEAQR6R075t3n2iDZ1L.jpg", // Inception
-        gradient: "from-indigo-900/80 via-blue-900/40 to-[#0D0D0D]",
-        glow: "border-indigo-500 shadow-[0_0_20px_rgba(99,102,241,0.4)]"
-    },
-    {
-        name: "Date Night",
-        genres: [10749, 35], // Romance, Comedy
-        sort: "popularity.desc",
-        backdrop: "/oZbyHTz5851532n4nA6TBsVEZUb.jpg", // About Time
-        gradient: "from-pink-900/80 via-rose-900/40 to-[#0D0D0D]",
-        glow: "border-pink-500 shadow-[0_0_20px_rgba(236,72,153,0.4)]"
-    },
-    {
-        name: "Can't Sleep",
-        genres: [27, 53], // Horror, Thriller
-        sort: "popularity.desc",
-        backdrop: "/5kCcBL97W48Q671gPV8U45g96rw.jpg", // The Conjuring
-        gradient: "from-zinc-900/90 via-slate-950/40 to-[#0D0D0D]",
-        glow: "border-zinc-700 shadow-[0_0_20px_rgba(113,113,122,0.4)]"
-    },
-    {
-        name: "Adrenaline Rush",
-        genres: [28, 12], // Action, Adventure
-        sort: "popularity.desc",
-        backdrop: "/9REGo4jG4mNn6wX8Du495wG3p.jpg", // Mad Max Fury Road
-        gradient: "from-red-950/80 via-orange-950/40 to-[#0D0D0D]",
-        glow: "border-[#E50914] shadow-[0_0_20px_rgba(229,9,20,0.5)]"
-    },
-    {
-        name: "Laugh Out Loud",
-        genres: [35], // Comedy
-        sort: "popularity.desc",
-        backdrop: "/39mBAzGq0R6lh17chjSp58wR1v.jpg", // The Hangover
-        gradient: "from-emerald-900/80 via-teal-900/40 to-[#0D0D0D]",
-        glow: "border-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.4)]"
-    },
-    {
-        name: "Tear Jerker",
-        genres: [18], // Drama
-        sort: "vote_average.desc",
-        backdrop: "/5YzbUmqd5wXP7J57CrmAzoI2Jgr.jpg", // Titanic
-        gradient: "from-blue-950/80 via-cyan-950/40 to-[#0D0D0D]",
-        glow: "border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.4)]"
-    },
-    {
-        name: "Epic Adventure",
-        genres: [12, 14], // Adventure, Fantasy
-        sort: "popularity.desc",
-        backdrop: "/7LyPP26NI50rmV2zcg4fsE2e4Zp.jpg", // Lord of the Rings
-        gradient: "from-amber-900/80 via-yellow-950/40 to-[#0D0D0D]",
-        glow: "border-amber-500 shadow-[0_0_20px_rgba(245,158,11,0.4)]"
-    },
-    {
-        name: "Chill Vibes",
-        genres: [99, 10402], // Doc, Music
-        sort: "popularity.desc",
-        backdrop: "/e5H4WJq744d0E10b7C0t5s8G5rX.jpg", // Chill Backdrop
-        gradient: "from-teal-950/80 via-slate-900/40 to-[#0D0D0D]",
-        glow: "border-teal-500 shadow-[0_0_20px_rgba(20,184,166,0.4)]"
-    }
-];
-
-const CURATED_KEYWORDS = {
-    Plot: [
-        { id: "10084", name: "plot-twist" },
-        { id: "4379", name: "time-travel" },
-        { id: "207399", name: "unreliable-narrator" },
-        { id: "18178", name: "non-linear-timeline" }
-    ],
-    Tone: [
-        { id: "155477", name: "slow-burn" },
-        { id: "18037", name: "dark-comedy" },
-        { id: "9716", name: "surrealism" },
-        { id: "18037", name: "black-comedy" }
-    ],
-    Setting: [
-        { id: "4565", name: "dystopia" },
-        { id: "2855", name: "post-apocalyptic" },
-        { id: "4139", name: "cyberpunk" },
-        { id: "161176", name: "space-opera" }
-    ],
-    Feeling: [
-        { id: "268688", name: "feel-good" },
-        { id: "178220", name: "tear-jerker" },
-        { id: "156327", name: "edge-of-your-seat" },
-        { id: "170365", name: "thought-provoking" }
-    ]
-};
-
-const REGIONS = [
-    { value: "global", label: "🌍 Global" },
-    { value: "KE", label: "🇰🇪 Kenya" },
-    { value: "US", label: "🇺🇸 United States" },
-    { value: "GB", label: "🇬🇧 United Kingdom" },
-    { value: "NG", label: "🇳🇬 Nigeria" },
-    { value: "IN", label: "🇮🇳 India" },
-    { value: "ZA", label: "🇿🇦 South Africa" },
-    { value: "JP", label: "🇯🇵 Japan" },
-    { value: "KR", label: "🇰🇷 South Korea" },
-    { value: "FR", label: "🇫🇷 France" },
-    { value: "DE", label: "🇩🇪 Germany" },
-    { value: "BR", label: "🇧🇷 Brazil" },
-];
-
-const COUNTRIES = [
-    { code: "US", name: "United States" },
-    { code: "GB", name: "United Kingdom" },
-    { code: "FR", name: "France" },
-    { code: "JP", name: "Japan" },
-    { code: "KR", name: "South Korea" },
-    { code: "IN", name: "India" },
-    { code: "NG", name: "Nigeria" },
-    { code: "KE", name: "Kenya" },
-    { code: "BR", name: "Brazil" },
-    { code: "IT", name: "Italy" },
-    { code: "DE", name: "Germany" },
-];
+// ─── TYPES & CONFIGS (extracted to @/components/discover/constants) ───
 
 const DiscoverPage = () => {
     const navigate = useNavigate();
@@ -182,14 +41,14 @@ const DiscoverPage = () => {
     };
 
     return (
-        <div className="min-h-screen bg-[#0D0D0D] font-sans text-white selection:bg-[#E50914] selection:text-white">
+        <div className="min-h-screen bg-[#08090C] font-sans text-white selection:bg-[#F59E0B] selection:text-[#08090C]">
             <Navbar />
 
             <main className="pt-24 pb-24 px-4 md:px-8 max-w-[1400px] mx-auto overflow-x-hidden">
                 {/* Back button */}
                 <button
                     onClick={() => navigate(-1)}
-                    className="flex items-center gap-2 text-[#AEAEB2] hover:text-white mb-6 transition-colors group cursor-pointer h-11"
+                    className="flex items-center gap-2 text-[#94A3B8] hover:text-white mb-6 transition-colors group cursor-pointer h-11"
                     aria-label="Go back"
                 >
                     <ChevronLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
@@ -197,7 +56,7 @@ const DiscoverPage = () => {
                 </button>
 
                 {/* Switcher pills */}
-                <div className="flex gap-2 pb-4 overflow-x-auto scrollbar-hide mb-8 border-b border-[#3A3A3C]/40">
+                <div className="flex gap-2 pb-4 overflow-x-auto scrollbar-hide mb-8 border-b border-[#262A36]/40">
                     {MODES.map((m) => {
                         const Icon = m.icon;
                         const isActive = activeMode === m.id;
@@ -208,10 +67,10 @@ const DiscoverPage = () => {
                                 className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold transition-all shrink-0 cursor-pointer h-11 border ${
                                     isActive
                                         ? "bg-white text-black border-white shadow-lg"
-                                        : "bg-[#1C1C1E] border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:border-[#636366]"
+                                        : "bg-[#111318] border-[#262A36] text-[#94A3B8] hover:text-white hover:border-[#64748B]"
                                 }`}
                             >
-                                <Icon className="w-4 h-4" style={{ color: isActive ? "#0D0D0D" : m.color }} />
+                                <Icon className="w-4 h-4" style={{ color: isActive ? "#08090C" : m.color }} />
                                 {m.label}
                             </button>
                         );
@@ -237,6 +96,7 @@ const DiscoverPage = () => {
                     </motion.div>
                 </AnimatePresence>
             </main>
+            <Footer />
         </div>
     );
 };
@@ -341,9 +201,9 @@ const MoodBoardSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
     return (
         <div className="space-y-10">
             <div>
-                <p className="text-[#636366] text-xs font-bold uppercase tracking-widest mb-2">TONIGHT'S VIBE</p>
+                <p className="text-[#64748B] text-xs font-bold uppercase tracking-widest mb-2">TONIGHT'S VIBE</p>
                 <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">How do you want to feel?</h2>
-                <p className="text-[#AEAEB2] mt-1 text-sm md:text-base">Tap a mood to dive into curated cinematic collections.</p>
+                <p className="text-[#94A3B8] mt-1 text-sm md:text-base">Tap a mood to dive into curated cinematic collections.</p>
             </div>
 
             {/* Grid of Mood Cards */}
@@ -359,7 +219,7 @@ const MoodBoardSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
                             className={`group relative flex flex-col items-center justify-end aspect-[16/10] md:aspect-[16/9] rounded-2xl border transition-all duration-300 cursor-pointer overflow-hidden text-center p-4 ${
                                 isSelected 
                                     ? `border-white ${m.glow}`
-                                    : "border-[#3A3A3C] hover:border-white/50"
+                                    : "border-[#262A36] hover:border-white/50"
                             }`}
                         >
                             {/* Backdrop Image with CSS Opacity Crossfade */}
@@ -390,21 +250,21 @@ const MoodBoardSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
 
             {/* Selected Mood Results */}
             {selectedMood && (
-                <div className="space-y-6 pt-6 border-t border-[#3A3A3C]/30 animate-fade-in">
+                <div className="space-y-6 pt-6 border-t border-[#262A36]/30 animate-fade-in">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
                             <h3 className="text-xl font-bold tracking-tight">
-                                Curating for <span className="text-[#E50914]">{selectedMood.name}</span>
+                                Curating for <span className="text-[#F59E0B]">{selectedMood.name}</span>
                             </h3>
-                            <p className="text-[#AEAEB2] text-xs font-semibold">Matched with genres: {selectedMood.genres.join(", ")}</p>
+                            <p className="text-[#94A3B8] text-xs font-semibold">Matched with genres: {selectedMood.genres.join(", ")}</p>
                         </div>
 
                         {/* Movie / TV Toggle */}
-                        <div className="flex bg-[#1C1C1E] border border-[#3A3A3C] rounded-lg p-0.5 self-start md:self-auto h-11">
+                        <div className="flex bg-[#111318] border border-[#262A36] rounded-lg p-0.5 self-start md:self-auto h-11">
                             <button
                                 onClick={() => setFilterType("movie")}
                                 className={`px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                                    filterType === "movie" ? "bg-white text-black font-extrabold" : "text-[#AEAEB2] hover:text-white"
+                                    filterType === "movie" ? "bg-white text-black font-extrabold" : "text-[#94A3B8] hover:text-white"
                                 }`}
                             >
                                 Movies
@@ -412,7 +272,7 @@ const MoodBoardSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
                             <button
                                 onClick={() => setFilterType("tv")}
                                 className={`px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                                    filterType === "tv" ? "bg-white text-black font-extrabold" : "text-[#AEAEB2] hover:text-white"
+                                    filterType === "tv" ? "bg-white text-black font-extrabold" : "text-[#94A3B8] hover:text-white"
                                 }`}
                             >
                                 TV Shows
@@ -424,24 +284,24 @@ const MoodBoardSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                             {[...Array(12)].map((_, i) => (
                                 <div key={i} className="flex flex-col gap-2">
-                                    <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#1C1C1E]" />
-                                    <Skeleton className="h-4 w-3/4 bg-[#1C1C1E]" />
-                                    <Skeleton className="h-3 w-1/2 bg-[#1C1C1E]" />
+                                    <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#111318]" />
+                                    <Skeleton className="h-4 w-3/4 bg-[#111318]" />
+                                    <Skeleton className="h-3 w-1/2 bg-[#111318]" />
                                 </div>
                             ))}
                         </div>
                     ) : results.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-20 text-center animate-in fade-in max-w-sm mx-auto">
-                            <div className="w-16 h-16 rounded-full bg-[#1C1C1E] flex items-center justify-center mb-5 border border-[#3A3A3C]/40 shadow-md">
-                                <Compass className="w-8 h-8 text-[#636366]" />
+                            <div className="w-16 h-16 rounded-full bg-[#111318] flex items-center justify-center mb-5 border border-[#262A36]/40 shadow-md">
+                                <Compass className="w-8 h-8 text-[#64748B]" />
                             </div>
                             <h4 className="text-white font-bold mb-1">No matches found</h4>
-                            <p className="text-[#AEAEB2] text-xs max-w-xs mb-6 leading-relaxed">
+                            <p className="text-[#94A3B8] text-xs max-w-xs mb-6 leading-relaxed">
                                 We couldn't find any title matching this mood currently. Try toggling between Movies and TV Shows, or explore our full catalogue.
                             </p>
                             <button 
                                 onClick={() => navigate("/browse")}
-                                className="bg-[#E50914] hover:bg-[#B00610] text-white text-xs font-semibold h-9 px-6 rounded-md transition-all shadow-[0_4px_14px_rgba(229,9,20,0.4)] hover:shadow-[0_6px_20px_rgba(229,9,20,0.6)] cursor-pointer"
+                                className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] text-xs font-semibold h-9 px-6 rounded-md transition-all shadow-[0_4px_14px_rgba(229,9,20,0.4)] hover:shadow-[0_6px_20px_rgba(229,9,20,0.6)] cursor-pointer"
                             >
                                 Browse Titles
                             </button>
@@ -458,7 +318,7 @@ const MoodBoardSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
                     {results.length > 0 && currentPage < totalPages && (
                         <div ref={observerTarget} className="flex justify-center mt-10 h-10">
                             {loadingMore && (
-                                <span className="inline-block w-8 h-8 rounded-full border-4 border-[#E50914] border-t-transparent animate-spin" />
+                                <span className="inline-block w-8 h-8 rounded-full border-4 border-[#F59E0B] border-t-transparent animate-spin" />
                             )}
                         </div>
                     )}
@@ -619,19 +479,19 @@ const SwipeMatchSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
             
             {/* Header info */}
             <div className="text-center w-full">
-                <p className="text-[#636366] text-xs font-bold uppercase tracking-widest mb-2">CINEMATIC SWIPE</p>
+                <p className="text-[#64748B] text-xs font-bold uppercase tracking-widest mb-2">Swipe Match</p>
                 <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">Swipe Match</h2>
-                <p className="text-[#AEAEB2] mt-1 text-sm">Swipe right to Match, left to Skip, or up to save to Watchlist!</p>
+                <p className="text-[#94A3B8] mt-1 text-sm">Swipe right to Match, left to Skip, or up to save to Watchlist!</p>
             </div>
 
             {/* Filter Bar */}
-            <div className="w-full bg-[#1C1C1E] border border-[#3A3A3C] rounded-2xl p-4 flex flex-col md:flex-row items-center gap-4 justify-between">
+            <div className="w-full bg-[#111318] border border-[#262A36] rounded-2xl p-4 flex flex-col md:flex-row items-center gap-4 justify-between">
                 {/* Movie/TV toggle */}
-                <div className="flex bg-black/40 border border-[#3A3A3C] rounded-lg p-0.5 h-11 shrink-0">
+                <div className="flex bg-black/40 border border-[#262A36] rounded-lg p-0.5 h-11 shrink-0">
                     <button
                         onClick={() => { setFilterType("movie"); setSelectedGenres([]); }}
                         className={`px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                            filterType === "movie" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                            filterType === "movie" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                         }`}
                     >
                         Movies
@@ -639,7 +499,7 @@ const SwipeMatchSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
                     <button
                         onClick={() => { setFilterType("tv"); setSelectedGenres([]); }}
                         className={`px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                            filterType === "tv" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                            filterType === "tv" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                         }`}
                     >
                         TV Shows
@@ -656,8 +516,8 @@ const SwipeMatchSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
                                 onClick={() => toggleGenre(g.id)}
                                 className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border shrink-0 cursor-pointer ${
                                     active 
-                                        ? "bg-[#E50914] border-[#E50914] text-white"
-                                        : "bg-black/20 border-[#3A3A3C] text-[#AEAEB2] hover:text-white"
+                                        ? "bg-[#F59E0B] border-[#F59E0B] text-[#08090C]"
+                                        : "bg-black/20 border-[#262A36] text-[#94A3B8] hover:text-white"
                                 }`}
                             >
                                 {g.name}
@@ -670,19 +530,19 @@ const SwipeMatchSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
             {/* Swipe Deck View */}
             <div className="relative w-full max-w-[360px] aspect-[2/3] perspective-1000 flex items-center justify-center">
                 {deckLoading ? (
-                    <Skeleton className="w-full h-full rounded-3xl bg-[#1C1C1E] border border-[#3A3A3C]" />
+                    <Skeleton className="w-full h-full rounded-3xl bg-[#111318] border border-[#262A36]" />
                 ) : isFinished || !currentCard ? (
-                    <div className="flex flex-col items-center justify-center text-center p-8 bg-[#1C1C1E] border border-[#3A3A3C] rounded-3xl w-full h-full space-y-6">
+                    <div className="flex flex-col items-center justify-center text-center p-8 bg-[#111318] border border-[#262A36] rounded-3xl w-full h-full space-y-6">
                         <span className="text-5xl">🃏</span>
                         <div>
                             <h3 className="text-xl font-bold text-white mb-2">Deck Empty</h3>
-                            <p className="text-sm text-[#AEAEB2] max-w-xs">
+                            <p className="text-sm text-[#94A3B8] max-w-xs">
                                 You have run through all recommendations. Shuffle another batch to keep matching!
                             </p>
                         </div>
                         <button
                             onClick={() => fetchSwipeDeck(false)}
-                            className="flex items-center gap-2 px-6 py-3 bg-[#E50914] hover:bg-[#B00610] text-white font-bold rounded-xl transition-all cursor-pointer h-11 shadow-lg"
+                            className="flex items-center gap-2 px-6 py-3 bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] font-bold rounded-xl transition-all cursor-pointer h-11 shadow-lg"
                         >
                             <Shuffle className="w-4 h-4" /> Shuffle Again
                         </button>
@@ -697,7 +557,7 @@ const SwipeMatchSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
                             onDragEnd={handleDragEnd}
                             animate={controls}
                             style={{ x, y, rotate, scale }}
-                            className="absolute inset-0 bg-[#1C1C1E] rounded-3xl shadow-2xl overflow-hidden cursor-grab active:cursor-grabbing border border-[#3A3A3C] z-10 select-none"
+                            className="absolute inset-0 bg-[#111318] rounded-3xl shadow-2xl overflow-hidden cursor-grab active:cursor-grabbing border border-[#262A36] z-10 select-none"
                         >
                             <img
                                 src={posterUrl(currentCard.poster_path, "w500")}
@@ -718,9 +578,9 @@ const SwipeMatchSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
                             {/* NOPE (Left) */}
                             <motion.div
                                 style={{ opacity: nopeOpacity }}
-                                className="absolute top-8 right-8 border-4 border-[#E50914] rounded-xl px-4 py-2 transform rotate-12 pointer-events-none"
+                                className="absolute top-8 right-8 border-4 border-[#F59E0B] rounded-xl px-4 py-2 transform rotate-12 pointer-events-none"
                             >
-                                <span className="text-2xl font-black text-[#E50914] tracking-widest">NOPE</span>
+                                <span className="text-2xl font-black text-[#F59E0B] tracking-widest">NOPE</span>
                             </motion.div>
                             {/* WANT (Watchlist) */}
                             <motion.div
@@ -749,7 +609,7 @@ const SwipeMatchSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
 
                         {/* Back Card placeholder to show stack depth */}
                         {currentIndex + 1 < deck.length && (
-                            <div className="absolute inset-0 bg-[#1C1C1E] border border-[#3A3A3C] rounded-3xl opacity-40 blur-[1px] transform scale-[0.96] translate-y-3 z-0 flex overflow-hidden">
+                            <div className="absolute inset-0 bg-[#111318] border border-[#262A36] rounded-3xl opacity-40 blur-[1px] transform scale-[0.96] translate-y-3 z-0 flex overflow-hidden">
                                 <img
                                     src={posterUrl(deck[currentIndex + 1].poster_path, "w342")}
                                     alt="next"
@@ -766,21 +626,21 @@ const SwipeMatchSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
                 <div className="flex items-center justify-center gap-6">
                     <button
                         onClick={() => handleSwipe("left")}
-                        className="w-14 h-14 rounded-full bg-[#1C1C1E] border border-[#3A3A3C] flex items-center justify-center text-[#E50914] hover:bg-[#E50914]/10 hover:border-[#E50914] transition-all hover:scale-110 active:scale-95 shadow-lg cursor-pointer"
+                        className="w-14 h-14 rounded-full bg-[#111318] border border-[#262A36] flex items-center justify-center text-[#F59E0B] hover:bg-[#F59E0B]/10 hover:border-[#F59E0B] transition-all hover:scale-110 active:scale-95 shadow-lg cursor-pointer"
                         aria-label="Dislike / Swipe Left"
                     >
                         <X className="w-6 h-6 stroke-[3]" />
                     </button>
                     <button
                         onClick={() => handleSwipe("up")}
-                        className="w-14 h-14 rounded-full bg-[#1C1C1E] border border-[#3A3A3C] flex items-center justify-center text-[#F5C518] hover:bg-[#F5C518]/10 hover:border-[#F5C518] transition-all hover:scale-110 active:scale-95 shadow-lg cursor-pointer"
+                        className="w-14 h-14 rounded-full bg-[#111318] border border-[#262A36] flex items-center justify-center text-[#F5C518] hover:bg-[#F5C518]/10 hover:border-[#F5C518] transition-all hover:scale-110 active:scale-95 shadow-lg cursor-pointer"
                         aria-label="Add to Watchlist / Swipe Up"
                     >
                         <Star className="w-6 h-6 stroke-[2.5] fill-current" />
                     </button>
                     <button
                         onClick={() => handleSwipe("right")}
-                        className="w-14 h-14 rounded-full bg-[#1C1C1E] border border-[#3A3A3C] flex items-center justify-center text-[#34C759] hover:bg-[#34C759]/10 hover:border-[#34C759] transition-all hover:scale-110 active:scale-95 shadow-lg cursor-pointer"
+                        className="w-14 h-14 rounded-full bg-[#111318] border border-[#262A36] flex items-center justify-center text-[#34C759] hover:bg-[#34C759]/10 hover:border-[#34C759] transition-all hover:scale-110 active:scale-95 shadow-lg cursor-pointer"
                         aria-label="Like / Swipe Right"
                     >
                         <Heart className="w-6 h-6 stroke-[3] fill-current" />
@@ -811,14 +671,14 @@ const SwipeMatchSection = ({ addToWatchlist }: { addToWatchlist: any }) => {
 
             {/* Session Matches Shelf */}
             {likedMatches.length > 0 && (
-                <div className="w-full bg-[#1C1C1E]/50 border border-[#3A3A3C]/30 rounded-2xl p-6 space-y-4">
-                    <h4 className="text-sm font-black tracking-widest text-[#AEAEB2] uppercase">YOUR MATCHES THIS SESSION</h4>
+                <div className="w-full bg-[#111318]/50 border border-[#262A36]/30 rounded-2xl p-6 space-y-4">
+                    <h4 className="text-sm font-black tracking-widest text-[#94A3B8] uppercase">YOUR MATCHES THIS SESSION</h4>
                     <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
                         {likedMatches.map((m) => (
                             <button
                                 key={m.id}
                                 onClick={() => navigate(`/title/${m.id}?type=${filterType}`)}
-                                className="w-16 md:w-20 shrink-0 aspect-[2/3] rounded-lg overflow-hidden border border-[#3A3A3C] hover:border-white transition-all cursor-pointer relative group"
+                                className="w-16 md:w-20 shrink-0 aspect-[2/3] rounded-lg overflow-hidden border border-[#262A36] hover:border-white transition-all cursor-pointer relative group"
                             >
                                 <img
                                     src={posterUrl(m.poster_path, "w185")}
@@ -926,22 +786,22 @@ const HiddenGemsSection = () => {
         <div className="space-y-8">
             {/* Header Title */}
             <div>
-                <p className="text-[#636366] text-xs font-bold uppercase tracking-widest mb-2">HIGHLY RATED • LOW VIEWS</p>
+                <p className="text-[#64748B] text-xs font-bold uppercase tracking-widest mb-2">HIGHLY RATED • LOW VIEWS</p>
                 <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">Hidden Gems</h2>
-                <p className="text-[#AEAEB2] mt-1 text-sm">Underrated masterpieces that skipped past general pop culture.</p>
+                <p className="text-[#94A3B8] mt-1 text-sm">Underrated masterpieces that skipped past general pop culture.</p>
             </div>
 
             {/* Extensive Filter Sidebar / Header Block */}
-            <div className="bg-[#1C1C1E] border border-[#3A3A3C] rounded-2xl p-6 md:p-8 space-y-6">
+            <div className="bg-[#111318] border border-[#262A36] rounded-2xl p-6 md:p-8 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {/* Media Type & Sort */}
                     <div className="space-y-3">
-                        <label className="text-xs font-black text-[#AEAEB2] uppercase tracking-wider block">Media Type</label>
-                        <div className="flex bg-black/40 border border-[#3A3A3C] rounded-lg p-0.5 h-11 w-full">
+                        <label className="text-xs font-black text-[#94A3B8] uppercase tracking-wider block">Media Type</label>
+                        <div className="flex bg-black/40 border border-[#262A36] rounded-lg p-0.5 h-11 w-full">
                             <button
                                 onClick={() => { setMediaType("movie"); setSelectedGenres([]); }}
                                 className={`flex-1 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                                    mediaType === "movie" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                                    mediaType === "movie" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                                 }`}
                             >
                                 Movies
@@ -949,7 +809,7 @@ const HiddenGemsSection = () => {
                             <button
                                 onClick={() => { setMediaType("tv"); setSelectedGenres([]); }}
                                 className={`flex-1 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                                    mediaType === "tv" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                                    mediaType === "tv" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                                 }`}
                             >
                                 TV Shows
@@ -958,38 +818,38 @@ const HiddenGemsSection = () => {
                     </div>
 
                     <div className="space-y-3">
-                        <label className="text-xs font-black text-[#AEAEB2] uppercase tracking-wider block">Sort By</label>
+                        <label className="text-xs font-black text-[#94A3B8] uppercase tracking-wider block">Sort By</label>
                         <select
                             value={sortBy}
                             onChange={(e) => setSortBy(e.target.value)}
-                            className="w-full h-11 bg-black/40 text-white border border-[#3A3A3C] rounded-lg px-3 focus:outline-none focus:border-[#E50914] text-sm cursor-pointer"
+                            className="w-full h-11 bg-black/40 text-white border border-[#262A36] rounded-lg px-3 focus:outline-none focus:border-[#F59E0B] text-sm cursor-pointer"
                         >
-                            <option value="vote_average.desc" className="bg-[#1C1C1E]">Top Rated</option>
-                            <option value="primary_release_date.desc" className="bg-[#1C1C1E]">Newest</option>
-                            <option value="primary_release_date.asc" className="bg-[#1C1C1E]">Oldest</option>
-                            <option value="popularity.asc" className="bg-[#1C1C1E]">Most Surprising</option>
+                            <option value="vote_average.desc" className="bg-[#111318]">Top Rated</option>
+                            <option value="primary_release_date.desc" className="bg-[#111318]">Newest</option>
+                            <option value="primary_release_date.asc" className="bg-[#111318]">Oldest</option>
+                            <option value="popularity.asc" className="bg-[#111318]">Most Surprising</option>
                         </select>
                     </div>
 
                     <div className="space-y-3">
-                        <label className="text-xs font-black text-[#AEAEB2] uppercase tracking-wider block">Country of Origin</label>
+                        <label className="text-xs font-black text-[#94A3B8] uppercase tracking-wider block">Country of Origin</label>
                         <select
                             value={selectedCountry}
                             onChange={(e) => setSelectedCountry(e.target.value)}
-                            className="w-full h-11 bg-black/40 text-white border border-[#3A3A3C] rounded-lg px-3 focus:outline-none focus:border-[#E50914] text-sm cursor-pointer"
+                            className="w-full h-11 bg-black/40 text-white border border-[#262A36] rounded-lg px-3 focus:outline-none focus:border-[#F59E0B] text-sm cursor-pointer"
                         >
-                            <option value="all" className="bg-[#1C1C1E]">All Regions</option>
+                            <option value="all" className="bg-[#111318]">All Regions</option>
                             {COUNTRIES.map(c => (
-                                <option key={c.code} value={c.code} className="bg-[#1C1C1E]">{c.name}</option>
+                                <option key={c.code} value={c.code} className="bg-[#111318]">{c.name}</option>
                             ))}
                         </select>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#3A3A3C]/30">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-[#262A36]/30">
                     {/* sliders */}
                     <div className="space-y-3">
-                        <div className="flex justify-between items-center text-xs font-black text-[#AEAEB2] uppercase tracking-wider">
+                        <div className="flex justify-between items-center text-xs font-black text-[#94A3B8] uppercase tracking-wider">
                             <span>Minimum Rating</span>
                             <span className="text-[#F5C518] text-sm font-black">★ {minRating.toFixed(1)}</span>
                         </div>
@@ -1000,12 +860,12 @@ const HiddenGemsSection = () => {
                             step="0.1"
                             value={minRating}
                             onChange={(e) => setMinRating(parseFloat(e.target.value))}
-                            className="w-full h-1 bg-[#2C2C2E] rounded-lg appearance-none cursor-pointer accent-[#E50914]"
+                            className="w-full h-1 bg-[#191C24] rounded-lg appearance-none cursor-pointer accent-[#F59E0B]"
                         />
                     </div>
 
                     <div className="space-y-3">
-                        <div className="flex justify-between items-center text-xs font-black text-[#AEAEB2] uppercase tracking-wider">
+                        <div className="flex justify-between items-center text-xs font-black text-[#94A3B8] uppercase tracking-wider">
                             <span>Release Year Range</span>
                             <span className="text-white text-sm font-black">{yearFrom} – {yearTo}</span>
                         </div>
@@ -1016,7 +876,7 @@ const HiddenGemsSection = () => {
                                 max={new Date().getFullYear()}
                                 value={yearFrom}
                                 onChange={(e) => setYearFrom(parseInt(e.target.value) || 1970)}
-                                className="w-1/2 h-11 bg-black/40 text-white border border-[#3A3A3C] rounded-lg px-3 focus:outline-none focus:border-[#E50914] text-center text-sm"
+                                className="w-1/2 h-11 bg-black/40 text-white border border-[#262A36] rounded-lg px-3 focus:outline-none focus:border-[#F59E0B] text-center text-sm"
                             />
                             <input
                                 type="number"
@@ -1024,15 +884,15 @@ const HiddenGemsSection = () => {
                                 max={new Date().getFullYear()}
                                 value={yearTo}
                                 onChange={(e) => setYearTo(parseInt(e.target.value) || new Date().getFullYear())}
-                                className="w-1/2 h-11 bg-black/40 text-white border border-[#3A3A3C] rounded-lg px-3 focus:outline-none focus:border-[#E50914] text-center text-sm"
+                                className="w-1/2 h-11 bg-black/40 text-white border border-[#262A36] rounded-lg px-3 focus:outline-none focus:border-[#F59E0B] text-center text-sm"
                             />
                         </div>
                     </div>
                 </div>
 
                 {/* Genre pills */}
-                <div className="space-y-3 pt-4 border-t border-[#3A3A3C]/30">
-                    <label className="text-xs font-black text-[#AEAEB2] uppercase tracking-wider block">Filter by Genre</label>
+                <div className="space-y-3 pt-4 border-t border-[#262A36]/30">
+                    <label className="text-xs font-black text-[#94A3B8] uppercase tracking-wider block">Filter by Genre</label>
                     <div className="flex flex-wrap gap-2">
                         {genresList.map((g) => {
                             const isSelected = selectedGenres.includes(g.id);
@@ -1043,7 +903,7 @@ const HiddenGemsSection = () => {
                                     className={`px-4 py-2 rounded-full text-xs font-bold transition-all border cursor-pointer h-9 ${
                                         isSelected
                                             ? "bg-[#00B4D8] border-[#00B4D8] text-white"
-                                            : "bg-black/20 border-[#3A3A3C] text-[#AEAEB2] hover:text-white"
+                                            : "bg-black/20 border-[#262A36] text-[#94A3B8] hover:text-white"
                                     }`}
                                 >
                                     {g.name}
@@ -1060,14 +920,14 @@ const HiddenGemsSection = () => {
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                         {[...Array(12)].map((_, i) => (
                             <div key={i} className="flex flex-col gap-2">
-                                <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#1C1C1E]" />
-                                <Skeleton className="h-4 w-3/4 bg-[#1C1C1E]" />
-                                <Skeleton className="h-3 w-1/2 bg-[#1C1C1E]" />
+                                <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#111318]" />
+                                <Skeleton className="h-4 w-3/4 bg-[#111318]" />
+                                <Skeleton className="h-3 w-1/2 bg-[#111318]" />
                             </div>
                         ))}
                     </div>
                 ) : results.length === 0 ? (
-                    <div className="text-center py-24 bg-[#1C1C1E]/30 rounded-2xl border border-[#3A3A3C]/20 text-[#AEAEB2]">
+                    <div className="text-center py-24 bg-[#111318]/30 rounded-2xl border border-[#262A36]/20 text-[#94A3B8]">
                         No hidden gems match this specific filter recipe. Try broadening the rating or genre query.
                     </div>
                 ) : (
@@ -1089,7 +949,7 @@ const HiddenGemsSection = () => {
                 {results.length > 0 && currentPage < totalPages && (
                     <div ref={observerTarget} className="flex justify-center mt-10 h-10">
                         {loadingMore && (
-                            <span className="inline-block w-8 h-8 rounded-full border-4 border-[#E50914] border-t-transparent animate-spin" />
+                            <span className="inline-block w-8 h-8 rounded-full border-4 border-[#F59E0B] border-t-transparent animate-spin" />
                         )}
                     </div>
                 )}
@@ -1220,25 +1080,25 @@ const ForYouSection = ({ watchlistItems }: { watchlistItems: any[] }) => {
         <div className="space-y-8">
             {/* Header info */}
             <div>
-                <p className="text-[#636366] text-xs font-bold uppercase tracking-widest mb-2">CUSTOM ALGORITHMIC FEED</p>
+                <p className="text-[#64748B] text-xs font-bold uppercase tracking-widest mb-2">Personalized Picks</p>
                 <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">For You</h2>
-                <p className="text-[#AEAEB2] mt-1 text-sm">Blended suggestions compiled based on your favorite seed titles.</p>
+                <p className="text-[#94A3B8] mt-1 text-sm">Blended suggestions compiled based on your favorite seed titles.</p>
             </div>
 
             {/* Seed selector block */}
-            <div className="bg-[#1C1C1E] border border-[#3A3A3C] rounded-2xl p-6 space-y-6">
+            <div className="bg-[#111318] border border-[#262A36] rounded-2xl p-6 space-y-6">
                 <div className="relative">
-                    <label className="text-xs font-black text-[#AEAEB2] uppercase tracking-wider block mb-3">
+                    <label className="text-xs font-black text-[#94A3B8] uppercase tracking-wider block mb-3">
                         Select 2 to 3 Titles You Love
                     </label>
                     <div className="relative h-12">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#636366]" />
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B]" />
                         <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => handleSearchInput(e.target.value)}
                             placeholder="Search title, e.g. Interstellar, Breaking Bad..."
-                            className="w-full h-full bg-black/40 border border-[#3A3A3C] rounded-xl pl-11 pr-11 outline-none text-white focus:border-[#E50914] text-sm"
+                            className="w-full h-full bg-black/40 border border-[#262A36] rounded-xl pl-11 pr-11 outline-none text-white focus:border-[#F59E0B] text-sm"
                         />
                         {searchLoading && (
                             <span className="absolute right-4 top-4 w-4 h-4 border-2 border-white/20 border-t-white/80 rounded-full animate-spin" />
@@ -1247,21 +1107,21 @@ const ForYouSection = ({ watchlistItems }: { watchlistItems: any[] }) => {
 
                     {/* Suggestions list dropdown */}
                     {searchResults.length > 0 && (
-                        <div className="absolute top-full left-0 right-0 mt-2 bg-[#1C1C1E] border border-[#3A3A3C] rounded-xl overflow-hidden z-20 shadow-2xl">
+                        <div className="absolute top-full left-0 right-0 mt-2 bg-[#111318] border border-[#262A36] rounded-xl overflow-hidden z-20 shadow-2xl">
                             {searchResults.map((item) => (
                                 <button
                                     key={item.id}
                                     onClick={() => addSeed(item)}
-                                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-white/5 transition-colors border-b border-[#3A3A3C]/20 last:border-0 cursor-pointer"
+                                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-white/5 transition-colors border-b border-[#262A36]/20 last:border-0 cursor-pointer"
                                 >
                                     <img
                                         src={posterUrl(item.poster_path, "w92")}
                                         alt={item.title}
-                                        className="w-8 aspect-[2/3] object-cover rounded bg-[#2C2C2E]"
+                                        className="w-8 aspect-[2/3] object-cover rounded bg-[#191C24]"
                                     />
                                     <div className="text-left">
                                         <p className="text-sm font-bold text-white leading-tight">{item.title}</p>
-                                        <p className="text-xs text-[#AEAEB2]">{item.release_date?.slice(0, 4)}</p>
+                                        <p className="text-xs text-[#94A3B8]">{item.release_date?.slice(0, 4)}</p>
                                     </div>
                                 </button>
                             ))}
@@ -1275,17 +1135,17 @@ const ForYouSection = ({ watchlistItems }: { watchlistItems: any[] }) => {
                         {selectedSeeds.map((seed) => (
                             <div
                                 key={seed.id}
-                                className="flex items-center gap-2 pl-2 pr-3 py-1.5 bg-black/40 border border-[#3A3A3C] rounded-xl"
+                                className="flex items-center gap-2 pl-2 pr-3 py-1.5 bg-black/40 border border-[#262A36] rounded-xl"
                             >
                                 <img
                                     src={posterUrl(seed.poster_path, "w92")}
                                     alt={seed.title}
-                                    className="w-6 aspect-[2/3] object-cover rounded bg-[#2C2C2E]"
+                                    className="w-6 aspect-[2/3] object-cover rounded bg-[#191C24]"
                                 />
                                 <span className="text-xs font-black text-white">{seed.title}</span>
                                 <button
                                     onClick={() => removeSeed(seed.id)}
-                                    className="text-[#636366] hover:text-white transition-colors cursor-pointer"
+                                    className="text-[#64748B] hover:text-white transition-colors cursor-pointer"
                                     aria-label={`Remove ${seed.title}`}
                                 >
                                     <X className="w-3.5 h-3.5" />
@@ -1305,7 +1165,7 @@ const ForYouSection = ({ watchlistItems }: { watchlistItems: any[] }) => {
                     {selectedSeeds.length > 0 && (
                         <button
                             onClick={compileBlendedRecommendations}
-                            className="flex items-center gap-2 text-xs font-black text-[#AEAEB2] hover:text-white transition-colors cursor-pointer h-11"
+                            className="flex items-center gap-2 text-xs font-black text-[#94A3B8] hover:text-white transition-colors cursor-pointer h-11"
                         >
                             <RefreshCcw className="w-3.5 h-3.5" /> Refresh Picks
                         </button>
@@ -1316,14 +1176,14 @@ const ForYouSection = ({ watchlistItems }: { watchlistItems: any[] }) => {
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                         {[...Array(12)].map((_, i) => (
                             <div key={i} className="flex flex-col gap-2">
-                                <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#1C1C1E]" />
-                                <Skeleton className="h-4 w-3/4 bg-[#1C1C1E]" />
-                                <Skeleton className="h-3 w-1/2 bg-[#1C1C1E]" />
+                                <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#111318]" />
+                                <Skeleton className="h-4 w-3/4 bg-[#111318]" />
+                                <Skeleton className="h-3 w-1/2 bg-[#111318]" />
                             </div>
                         ))}
                     </div>
                 ) : results.length === 0 ? (
-                    <div className="text-center py-20 bg-[#1C1C1E]/30 rounded-2xl border border-[#3A3A3C]/20 text-[#AEAEB2]">
+                    <div className="text-center py-20 bg-[#111318]/30 rounded-2xl border border-[#262A36]/20 text-[#94A3B8]">
                         {selectedSeeds.length === 0 
                             ? "Select some seeds above to populate your custom feed."
                             : "No recommendations found. Try different seeds."
@@ -1448,32 +1308,32 @@ const KeywordsSection = () => {
         <div className="space-y-8">
             {/* Header info */}
             <div>
-                <p className="text-[#636366] text-xs font-bold uppercase tracking-widest mb-2">TROPES • MICRO-GENRES</p>
+                <p className="text-[#64748B] text-xs font-bold uppercase tracking-widest mb-2">TROPES • MICRO-GENRES</p>
                 <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">Keyword Explorer</h2>
-                <p className="text-[#AEAEB2] mt-1 text-sm">Discover content tagged with ultra-specific plot points, settings, or tones.</p>
+                <p className="text-[#94A3B8] mt-1 text-sm">Discover content tagged with ultra-specific plot points, settings, or tones.</p>
             </div>
 
             {/* Keyword Search Selector Block */}
-            <div className="bg-[#1C1C1E] border border-[#3A3A3C] rounded-2xl p-6 md:p-8 space-y-6">
+            <div className="bg-[#111318] border border-[#262A36] rounded-2xl p-6 md:p-8 space-y-6">
                 <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
                     {/* Search Field */}
                     <div className="relative w-full md:flex-1 h-12">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#636366]" />
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B]" />
                         <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => handleSearchInput(e.target.value)}
                             placeholder="Type tropes like 'space-opera', 'time-travel', 'assassin'..."
-                            className="w-full h-full bg-black/40 border border-[#3A3A3C] rounded-xl pl-11 pr-11 outline-none text-white focus:border-[#E50914] text-sm"
+                            className="w-full h-full bg-black/40 border border-[#262A36] rounded-xl pl-11 pr-11 outline-none text-white focus:border-[#F59E0B] text-sm"
                         />
                         {/* Keyword suggestions dropdown */}
                         {keywordSuggestions.length > 0 && (
-                            <div className="absolute top-full left-0 right-0 mt-2 bg-[#1C1C1E] border border-[#3A3A3C] rounded-xl overflow-hidden z-20 shadow-2xl">
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-[#111318] border border-[#262A36] rounded-xl overflow-hidden z-20 shadow-2xl">
                                 {keywordSuggestions.map((kw) => (
                                     <button
                                         key={kw.id}
                                         onClick={() => addKeyword(kw)}
-                                        className="w-full text-left px-4 py-2.5 text-sm text-[#AEAEB2] hover:text-white hover:bg-white/5 border-b border-[#3A3A3C]/20 last:border-0 cursor-pointer h-10"
+                                        className="w-full text-left px-4 py-2.5 text-sm text-[#94A3B8] hover:text-white hover:bg-white/5 border-b border-[#262A36]/20 last:border-0 cursor-pointer h-10"
                                     >
                                         {kw.name}
                                     </button>
@@ -1483,11 +1343,11 @@ const KeywordsSection = () => {
                     </div>
 
                     {/* Media Type Toggle */}
-                    <div className="flex bg-black/40 border border-[#3A3A3C] rounded-lg p-0.5 h-11 shrink-0 w-full md:w-auto">
+                    <div className="flex bg-black/40 border border-[#262A36] rounded-lg p-0.5 h-11 shrink-0 w-full md:w-auto">
                         <button
                             onClick={() => setFilterType("movie")}
                             className={`flex-1 md:flex-none px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                                filterType === "movie" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                                filterType === "movie" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                             }`}
                         >
                             Movies
@@ -1495,7 +1355,7 @@ const KeywordsSection = () => {
                         <button
                             onClick={() => setFilterType("tv")}
                             className={`flex-1 md:flex-none px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                                filterType === "tv" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                                filterType === "tv" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                             }`}
                         >
                             TV Shows
@@ -1505,7 +1365,7 @@ const KeywordsSection = () => {
 
                 {/* Selected Keyword Chips */}
                 {activeKeywords.length > 0 && (
-                    <div className="flex flex-wrap gap-2 pt-2 border-t border-[#3A3A3C]/20">
+                    <div className="flex flex-wrap gap-2 pt-2 border-t border-[#262A36]/20">
                         {activeKeywords.map((k) => (
                             <div
                                 key={k.id}
@@ -1526,14 +1386,14 @@ const KeywordsSection = () => {
                 )}
 
                 {/* Curated Categories block */}
-                <div className="space-y-4 pt-4 border-t border-[#3A3A3C]/20">
-                    <label className="text-xs font-black text-[#AEAEB2] uppercase tracking-wider block">
+                <div className="space-y-4 pt-4 border-t border-[#262A36]/20">
+                    <label className="text-xs font-black text-[#94A3B8] uppercase tracking-wider block">
                         Popular Curated Themes
                     </label>
                     <div className="space-y-3">
                         {Object.entries(CURATED_KEYWORDS).map(([category, items]) => (
                             <div key={category} className="flex flex-col md:flex-row md:items-center gap-2">
-                                <span className="text-xs font-bold text-[#636366] uppercase tracking-wider min-w-[70px]">
+                                <span className="text-xs font-bold text-[#64748B] uppercase tracking-wider min-w-[70px]">
                                     {category}
                                 </span>
                                 <div className="flex flex-wrap gap-2">
@@ -1546,7 +1406,7 @@ const KeywordsSection = () => {
                                                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all border cursor-pointer ${
                                                     isSelected
                                                         ? "bg-[#FF9F0A] border-[#FF9F0A] text-black font-bold"
-                                                        : "bg-black/20 border-[#3A3A3C] text-[#AEAEB2] hover:text-white"
+                                                        : "bg-black/20 border-[#262A36] text-[#94A3B8] hover:text-white"
                                                 }`}
                                             >
                                                 #{it.name}
@@ -1568,14 +1428,14 @@ const KeywordsSection = () => {
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                         {[...Array(12)].map((_, i) => (
                             <div key={i} className="flex flex-col gap-2">
-                                <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#1C1C1E]" />
-                                <Skeleton className="h-4 w-3/4 bg-[#1C1C1E]" />
-                                <Skeleton className="h-3 w-1/2 bg-[#1C1C1E]" />
+                                <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#111318]" />
+                                <Skeleton className="h-4 w-3/4 bg-[#111318]" />
+                                <Skeleton className="h-3 w-1/2 bg-[#111318]" />
                             </div>
                         ))}
                     </div>
                 ) : results.length === 0 ? (
-                    <div className="text-center py-20 bg-[#1C1C1E]/30 rounded-2xl border border-[#3A3A3C]/20 text-[#AEAEB2]">
+                    <div className="text-center py-20 bg-[#111318]/30 rounded-2xl border border-[#262A36]/20 text-[#94A3B8]">
                         {activeKeywords.length === 0
                             ? "Select or search keywords above to display matched tropes."
                             : "No results matched this intersection of keywords."
@@ -1593,7 +1453,7 @@ const KeywordsSection = () => {
                 {results.length > 0 && currentPage < totalPages && (
                     <div ref={observerTarget} className="flex justify-center mt-10 h-10">
                         {loadingMore && (
-                            <span className="inline-block w-8 h-8 rounded-full border-4 border-[#E50914] border-t-transparent animate-spin" />
+                            <span className="inline-block w-8 h-8 rounded-full border-4 border-[#F59E0B] border-t-transparent animate-spin" />
                         )}
                     </div>
                 )}
@@ -1664,22 +1524,22 @@ const TrendingSection = () => {
         <div className="space-y-8">
             {/* Dynamic Header */}
             <div>
-                <p className="text-[#636366] text-xs font-bold uppercase tracking-widest mb-2">LIVE GLOBAL & LOCAL INSIGHTS</p>
+                <p className="text-[#64748B] text-xs font-bold uppercase tracking-widest mb-2">LIVE GLOBAL & LOCAL INSIGHTS</p>
                 <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">
-                    What's hot in <span className="text-[#E50914]">{getRegionName()}</span>
+                    What's hot in <span className="text-[#F59E0B]">{getRegionName()}</span>
                 </h2>
-                <p className="text-[#AEAEB2] mt-1 text-sm">Real-time trending metrics compiled from standard media consumption.</p>
+                <p className="text-[#94A3B8] mt-1 text-sm">Popular titles right now in {getRegionName()}.</p>
             </div>
 
             {/* Filter panel options */}
-            <div className="bg-[#1C1C1E] border border-[#3A3A3C] rounded-2xl p-5 flex flex-col md:flex-row items-center gap-4 justify-between">
+            <div className="bg-[#111318] border border-[#262A36] rounded-2xl p-5 flex flex-col md:flex-row items-center gap-4 justify-between">
                 
                 {/* Movie/TV/All selector */}
-                <div className="flex bg-black/40 border border-[#3A3A3C] rounded-lg p-0.5 h-11 w-full md:w-auto shrink-0">
+                <div className="flex bg-black/40 border border-[#262A36] rounded-lg p-0.5 h-11 w-full md:w-auto shrink-0">
                     <button
                         onClick={() => setFilterType("all")}
                         className={`flex-1 md:flex-none px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                            filterType === "all" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                            filterType === "all" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                         }`}
                     >
                         All
@@ -1687,7 +1547,7 @@ const TrendingSection = () => {
                     <button
                         onClick={() => setFilterType("movie")}
                         className={`flex-1 md:flex-none px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                            filterType === "movie" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                            filterType === "movie" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                         }`}
                     >
                         Movies
@@ -1695,7 +1555,7 @@ const TrendingSection = () => {
                     <button
                         onClick={() => setFilterType("tv")}
                         className={`flex-1 md:flex-none px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                            filterType === "tv" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                            filterType === "tv" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                         }`}
                     >
                         TV Shows
@@ -1703,11 +1563,11 @@ const TrendingSection = () => {
                 </div>
 
                 {/* Day / Week window selector */}
-                <div className="flex bg-black/40 border border-[#3A3A3C] rounded-lg p-0.5 h-11 w-full md:w-auto shrink-0">
+                <div className="flex bg-black/40 border border-[#262A36] rounded-lg p-0.5 h-11 w-full md:w-auto shrink-0">
                     <button
                         onClick={() => setTimeWindow("day")}
                         className={`flex-1 md:flex-none px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                            timeWindow === "day" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                            timeWindow === "day" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                         }`}
                     >
                         Today
@@ -1715,7 +1575,7 @@ const TrendingSection = () => {
                     <button
                         onClick={() => setTimeWindow("week")}
                         className={`flex-1 md:flex-none px-4 rounded-md text-xs font-bold transition-all cursor-pointer h-full ${
-                            timeWindow === "week" ? "bg-white text-black" : "text-[#AEAEB2] hover:text-white"
+                            timeWindow === "week" ? "bg-white text-black" : "text-[#94A3B8] hover:text-white"
                         }`}
                     >
                         This Week
@@ -1727,10 +1587,10 @@ const TrendingSection = () => {
                     <select
                         value={selectedRegion}
                         onChange={(e) => setSelectedRegion(e.target.value)}
-                        className="w-full h-11 bg-black/40 text-white border border-[#3A3A3C] rounded-lg px-3 focus:outline-none focus:border-[#E50914] text-sm cursor-pointer"
+                        className="w-full h-11 bg-black/40 text-white border border-[#262A36] rounded-lg px-3 focus:outline-none focus:border-[#F59E0B] text-sm cursor-pointer"
                     >
                         {REGIONS.map((r) => (
-                            <option key={r.value} value={r.value} className="bg-[#1C1C1E]">{r.label}</option>
+                            <option key={r.value} value={r.value} className="bg-[#111318]">{r.label}</option>
                         ))}
                     </select>
                 </div>
@@ -1742,14 +1602,14 @@ const TrendingSection = () => {
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                         {[...Array(12)].map((_, i) => (
                             <div key={i} className="flex flex-col gap-2">
-                                <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#1C1C1E]" />
-                                <Skeleton className="h-4 w-3/4 bg-[#1C1C1E]" />
-                                <Skeleton className="h-3 w-1/2 bg-[#1C1C1E]" />
+                                <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#111318]" />
+                                <Skeleton className="h-4 w-3/4 bg-[#111318]" />
+                                <Skeleton className="h-3 w-1/2 bg-[#111318]" />
                             </div>
                         ))}
                     </div>
                 ) : results.length === 0 ? (
-                    <div className="text-center py-20 text-[#AEAEB2]">
+                    <div className="text-center py-20 text-[#94A3B8]">
                         Failed to gather trending analytics for this selection. Try swapping regions.
                     </div>
                 ) : (
@@ -1758,8 +1618,8 @@ const TrendingSection = () => {
                             <div key={media.id} className="relative group">
                                 <MovieCard media={media} />
 
-                                {/* Transparent Rank Overlay */}
-                                <div className="absolute -bottom-4 -left-3 text-7xl md:text-8xl font-black text-white/10 pointer-events-none select-none tracking-tighter drop-shadow-xl z-20">
+                                {/* Clean top-left rank badge */}
+                                <div className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/80 border border-white/15 text-white text-xs font-black tabular-nums pointer-events-none select-none z-20">
                                     #{i + 1}
                                 </div>
                             </div>
@@ -1771,7 +1631,7 @@ const TrendingSection = () => {
                 {results.length > 0 && currentPage < totalPages && (
                     <div ref={observerTarget} className="flex justify-center mt-10 h-10">
                         {loadingMore && (
-                            <span className="inline-block w-8 h-8 rounded-full border-4 border-[#E50914] border-t-transparent animate-spin" />
+                            <span className="inline-block w-8 h-8 rounded-full border-4 border-[#F59E0B] border-t-transparent animate-spin" />
                         )}
                     </div>
                 )}

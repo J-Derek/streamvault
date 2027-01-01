@@ -1,14 +1,18 @@
 import { useState, useEffect, useRef } from "react";
-import { Play, Plus, Info, Star, ChevronLeft, ChevronRight } from "lucide-react";
+import { Play, Plus, Check, Info, Star, ChevronLeft, ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { getTrendingMovies, backdropUrl, getGenres } from "@/lib/tmdb";
 import { normalizeMedia } from "@/lib/tmdb-types";
+import { useWatchlist } from "@/store/watchlist";
+import { useToast } from "@/hooks/use-toast";
 
 const HeroSection = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [genreMap, setGenreMap] = useState<Record<number, string>>({});
+  const { addItem, removeItem, isInWatchlist } = useWatchlist();
+  const { toast } = useToast();
 
   const { data: genreData } = useQuery({
     queryKey: ['genres', 'movie'],
@@ -28,15 +32,13 @@ const HeroSection = () => {
     queryFn: getTrendingMovies,
   });
 
-  // Auto-advance every 6 seconds. 
-  // Defined at the top level to obey the Rules of Hooks.
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
     if (data && data.results.length > 0) {
       const maxLen = Math.min(data.results.length, 5);
       intervalRef.current = setInterval(() => {
         setCurrentIndex((prev) => (prev + 1) % maxLen);
-      }, 6000);
+      }, 7000);
     }
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
@@ -44,125 +46,155 @@ const HeroSection = () => {
   }, [data]);
 
   if (isLoading || isError || !data || data.results.length === 0) {
-    return <section className="relative w-full h-[85vh] md:h-[90vh] bg-[#0D0D0D] animate-pulse" />;
+    return <section className="relative w-full h-[80vh] md:h-[86vh] bg-[#08090C] animate-pulse" />;
   }
 
-  // Cycle through top 5
   const topResults = data.results.slice(0, 5);
   const currentItem = topResults[currentIndex];
   const media = normalizeMedia(currentItem, 'movie');
+  const saved = isInWatchlist(media.id);
 
   const nextHero = () => setCurrentIndex((prev) => (prev + 1) % topResults.length);
   const prevHero = () => setCurrentIndex((prev) => (prev === 0 ? topResults.length - 1 : prev - 1));
 
-  // Determine badge colors (mapped from spec)
-  const statusColors: Record<string, string> = {
-    completed: "bg-[#34C759]/20 text-[#34C759]",
-    ongoing: "bg-[#00B4D8]/20 text-[#00B4D8]",
-    cancelled: "bg-[#636366]/20 text-[#636366]",
-    new: "bg-[#BF5AF2]/20 text-[#BF5AF2]",
-    leaving: "bg-[#FF9F0A]/20 text-[#FF9F0A]"
-  };
-  const badgeClass = media.status ? statusColors[media.status] : null;
-
   return (
-    <section className="relative w-full h-[85vh] md:h-[90vh] overflow-hidden group">
+    <section className="relative w-full h-[80vh] md:h-[86vh] overflow-hidden group bg-[#08090C]">
       <img
         key={media.id}
         src={backdropUrl(media.backdropPath, 'original')}
         alt={media.title}
-        className="absolute inset-0 w-full h-full object-cover animate-fade-in"
+        className="absolute inset-0 w-full h-full object-cover animate-fade-in scale-[1.01]"
       />
 
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D] via-[#0D0D0D]/40 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#0D0D0D]/80 via-[#0D0D0D]/20 to-transparent" />
+      {/* Atmospheric layered cinema scrims */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#08090C] via-[#08090C]/45 to-[#08090C]/20" />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#08090C]/95 via-[#08090C]/45 to-transparent" />
 
-      {/* Navigation Arrows */}
+      {/* Subtle arrow controls */}
       <Button
         variant="ghost"
         size="icon"
         onClick={prevHero}
-        className="absolute left-4 top-1/2 -translate-y-1/2 z-20 text-white/50 hover:text-white hover:bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity hidden md:flex"
+        aria-label="Previous featured title"
+        className="absolute left-5 top-1/2 -translate-y-1/2 z-20 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-white/70 hover:text-white hover:bg-black/60 opacity-0 group-hover:opacity-100 transition-all hidden md:flex"
       >
-        <ChevronLeft className="w-8 h-8" />
+        <ChevronLeft className="w-6 h-6" />
       </Button>
       <Button
         variant="ghost"
         size="icon"
         onClick={nextHero}
-        className="absolute right-4 top-1/2 -translate-y-1/2 z-20 text-white/50 hover:text-white hover:bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity hidden md:flex"
+        aria-label="Next featured title"
+        className="absolute right-5 top-1/2 -translate-y-1/2 z-20 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-white/70 hover:text-white hover:bg-black/60 opacity-0 group-hover:opacity-100 transition-all hidden md:flex"
       >
-        <ChevronRight className="w-8 h-8" />
+        <ChevronRight className="w-6 h-6" />
       </Button>
 
-      <div className="absolute bottom-0 left-0 right-0 px-4 md:px-12 pb-16 md:pb-24 max-w-[1400px] mx-auto z-10">
+      {/* Editorial Hero Content */}
+      <div className="absolute bottom-0 left-0 right-0 px-5 md:px-12 pb-14 md:pb-24 max-w-[1400px] mx-auto z-10">
         <div key={currentItem.id} className="max-w-2xl space-y-4 animate-fade-up">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold tracking-widest uppercase text-[#E50914]">Trending #{currentIndex + 1}</span>
+          <div className="inline-flex items-center gap-2 font-mono text-[11px] font-medium tracking-[0.18em] uppercase text-[#F59E0B]">
+            <span className="w-5 h-[1px] bg-[#F59E0B]" />
+            FEATURED · 0{currentIndex + 1} / 0{topResults.length}
           </div>
 
-          <h1 className="text-4xl md:text-6xl font-black tracking-tight text-white leading-[1.05] text-balance">
+          <h1 className="font-display text-4xl md:text-6xl font-extrabold tracking-[-0.03em] text-[#F8FAFC] leading-[1.03] text-balance">
             {media.title}
           </h1>
 
-          <div className="flex items-center gap-3 text-sm text-[#AEAEB2]">
-            <span>{media.year}</span>
-            <span className="w-1 h-1 rounded-full bg-[#636366]" />
-            <div className="flex items-center gap-1">
-              <Star className="w-3.5 h-3.5 fill-[#F5C518] text-[#F5C518]" />
-              <span className="text-[#F5C518] font-medium tabular-nums">{media.rating ? media.rating.toFixed(1) : "NR"}</span>
-            </div>
-            {badgeClass && media.status && (
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${badgeClass}`}>
-                {media.status}
+          {/* Frosted Metadata Pills */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {media.year && (
+              <span className="px-2.5 py-1 rounded-full bg-white/[0.08] backdrop-blur-md border border-white/[0.08] font-mono text-xs text-[#F8FAFC]">
+                {media.year}
               </span>
             )}
-          </div>
-
-          <div className="flex gap-2 flex-wrap">
-            {/* The cast to any is a quick bypass since TMDBMovie might not include genre_ids here but we know it does */}
-            {(currentItem as any).genre_ids?.map((id: number) => {
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F59E0B]/15 backdrop-blur-md border border-[#F59E0B]/30 font-mono text-xs font-medium text-[#FBBF24]">
+              <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
+              {media.rating ? media.rating.toFixed(1) : "NR"}
+            </span>
+            {(currentItem as any).genre_ids?.slice(0, 3).map((id: number) => {
               if (!genreMap[id]) return null;
               return (
-                <span key={id} className="px-3 py-1 rounded-full border border-[#3A3A3C] text-xs text-[#AEAEB2]">
+                <span key={id} className="px-2.5 py-1 rounded-full bg-white/[0.06] backdrop-blur-md border border-white/[0.08] text-xs text-[#CBD5E1]">
                   {genreMap[id]}
                 </span>
               );
             })}
           </div>
 
-          <p className="text-sm md:text-base text-[#AEAEB2] leading-relaxed max-w-md line-clamp-2">
+          <p className="text-sm md:text-[15px] text-[#94A3B8] leading-relaxed max-w-lg line-clamp-2">
             {currentItem.overview}
           </p>
 
-          <div className="flex items-center gap-3 pt-2">
-            <Link to={`/title/${media.id}?type=${media.mediaType}`}>
-              <Button size="lg" className="gap-2 bg-[#E50914] text-white hover:bg-[#B00610] border-none">
-                <Play className="w-5 h-5 fill-current" />
+          <div className="flex items-center gap-3 pt-2 flex-wrap">
+            <Button
+              asChild
+              size="lg"
+              className="gap-2 rounded-full bg-[#F59E0B] text-[#08090C] hover:bg-[#FBBF24] font-bold px-7 min-h-[46px] border-none transition-all"
+            >
+              <Link to={`/watch/${media.id}?type=${media.mediaType}`}>
+                <Play className="w-4 h-4 fill-current" />
                 Play Now
-              </Button>
-            </Link>
-            <Button variant="outline" size="lg" className="gap-2 bg-[#2C2C2E] border-[#3A3A3C] text-white hover:bg-[#3A3A3C]">
-              <Plus className="w-5 h-5" />
-              My List
+              </Link>
             </Button>
-            <Link to={`/title/${media.id}?type=${media.mediaType}`}>
-              <Button variant="ghost" size="lg" className="gap-2 text-white hover:bg-[#2C2C2E]">
-                <Info className="w-5 h-5" />
-                More Info
-              </Button>
-            </Link>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => {
+                if (saved) {
+                  removeItem(media.id);
+                  toast({ title: "Removed from watchlist", description: media.title });
+                } else {
+                  const gNames = ((currentItem as any).genre_ids ?? [])
+                    .map((gid: number) => genreMap[gid])
+                    .filter(Boolean);
+                  addItem({
+                    id: media.id,
+                    mediaType: media.mediaType,
+                    title: media.title,
+                    posterPath: media.posterPath ?? null,
+                    rating: media.rating ?? 0,
+                    year: media.year ?? "",
+                    genres: gNames,
+                    contentStatus: media.status ?? null,
+                  });
+                  toast({ title: "Added to watchlist", description: media.title });
+                }
+              }}
+              className={`gap-2 rounded-full backdrop-blur-md min-h-[46px] px-6 transition-all ${
+                saved
+                  ? "bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#FBBF24] hover:bg-[#F59E0B]/20"
+                  : "bg-white/[0.08] border-white/[0.14] text-[#F8FAFC] hover:bg-white/[0.14]"
+              }`}
+            >
+              {saved ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+              {saved ? "In My List" : "My List"}
+            </Button>
+            <Button
+              asChild
+              variant="ghost"
+              size="lg"
+              className="gap-2 rounded-full text-[#CBD5E1] hover:text-white hover:bg-white/[0.08] min-h-[46px] px-5"
+            >
+              <Link to={`/title/${media.id}?type=${media.mediaType}`}>
+                <Info className="w-4 h-4" />
+                Details
+              </Link>
+            </Button>
           </div>
         </div>
       </div>
 
-      {/* Slide dot indicators */}
-      <div className="absolute bottom-6 right-8 z-20 flex items-center gap-2">
+      {/* Thin horizontal editorial progress indicators */}
+      <div className="absolute bottom-5 md:bottom-8 right-6 md:right-12 z-20 flex items-center gap-2">
         {topResults.map((_, i) => (
           <button
             key={i}
             onClick={() => setCurrentIndex(i)}
-            className={`transition-all duration-300 rounded-full ${i === currentIndex ? "w-6 h-2 bg-[#E50914]" : "w-2 h-2 bg-white/40 hover:bg-white/70"}`}
+            className={`h-1 rounded-full transition-all duration-300 ${
+              i === currentIndex ? "w-10 bg-[#F59E0B]" : "w-4 bg-white/25 hover:bg-white/50"
+            }`}
             aria-label={`Go to slide ${i + 1}`}
           />
         ))}

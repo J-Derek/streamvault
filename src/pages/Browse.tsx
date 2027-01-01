@@ -1,13 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import CinematicLoader from "@/components/ui/CinematicLoader";
-import { LayoutGrid, List, SlidersHorizontal, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { LayoutGrid, List, SlidersHorizontal, X, ChevronLeft, ChevronRight, Film } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 import MovieCard from "@/components/MovieCard";
 import FilterPanel from "@/components/sections/FilterPanel";
 import { discoverContent } from "@/lib/tmdb";
@@ -189,13 +190,13 @@ const BrowsePage = () => {
     }, []);
 
     return (
-        <div className="min-h-screen bg-[#0D0D0D]">
+        <div className="min-h-screen bg-[#08090C]">
             <Navbar />
 
-            <div className="pt-16 max-w-[1400px] mx-auto px-4 md:px-8">
+            <div className="pt-24 max-w-[1400px] mx-auto px-4 md:px-8 pb-20 md:pb-8">
                 <button
                     onClick={() => navigate(-1)}
-                    className="flex items-center gap-2 text-[#AEAEB2] hover:text-white mb-6 transition-colors group"
+                    className="flex items-center gap-2 text-[#94A3B8] hover:text-white mb-6 transition-colors group"
                 >
                     <ChevronLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
                     <span className="font-semibold text-sm">Back</span>
@@ -206,9 +207,9 @@ const BrowsePage = () => {
                         <div className="sticky top-24 h-[calc(100vh-120px)] overflow-y-auto pr-4 
                         [&::-webkit-scrollbar]:w-1
                         [&::-webkit-scrollbar-track]:bg-transparent
-                        [&::-webkit-scrollbar-thumb]:bg-[#3A3A3C]
+                        [&::-webkit-scrollbar-thumb]:bg-[#262A36]
                         [&::-webkit-scrollbar-thumb]:rounded-full
-                        [&::-webkit-scrollbar-thumb:hover]:bg-[#E50914]">
+                        [&::-webkit-scrollbar-thumb:hover]:bg-[#F59E0B]">
                             <h2 className="text-white font-bold text-lg mb-6">Filters</h2>
                             <FilterPanel />
                         </div>
@@ -223,7 +224,7 @@ const BrowsePage = () => {
                                 <Button
                                     variant="outline"
                                     onClick={() => setShowFilters(!showFilters)}
-                                    className="hidden md:flex gap-2 bg-[#1C1C1E] border-[#3A3A3C] text-white hover:bg-[#2C2C2E] h-9 px-3"
+                                    className="hidden md:flex gap-2 bg-[#111318] border-[#262A36] text-white hover:bg-[#191C24] h-9 px-3"
                                 >
                                     {showFilters ? <ChevronLeft className="w-4 h-4" /> : <SlidersHorizontal className="w-4 h-4" />}
                                     {showFilters ? "Hide" : "Filters"}
@@ -232,17 +233,17 @@ const BrowsePage = () => {
                                 {/* Mobile Filters Button */}
                                 <Sheet>
                                     <SheetTrigger asChild>
-                                        <Button variant="outline" className="md:hidden gap-2 bg-[#1C1C1E] border-[#3A3A3C] text-white hover:bg-[#2C2C2E]">
+                                        <Button variant="outline" className="md:hidden gap-2 bg-[#111318] border-[#262A36] text-white hover:bg-[#191C24]">
                                             <SlidersHorizontal className="w-4 h-4" />
                                             Filters
                                             {chips.length > 0 && (
-                                                <span className="ml-1 bg-[#E50914] text-white text-xs rounded-full px-1.5 py-0.5 min-w-[18px] text-center">
+                                                <span className="ml-1 bg-[#F59E0B] text-[#08090C] text-xs rounded-full px-1.5 py-0.5 min-w-[18px] text-center">
                                                     {chips.length}
                                                 </span>
                                             )}
                                         </Button>
                                     </SheetTrigger>
-                                    <SheetContent side="bottom" className="bg-[#1C1C1E] border-t border-[#3A3A3C] max-h-[85vh] overflow-y-auto">
+                                    <SheetContent side="bottom" className="bg-[#111318] border-t border-[#262A36] max-h-[85vh] overflow-y-auto">
                                         <SheetHeader className="mb-4">
                                             <SheetTitle className="text-white">Filters</SheetTitle>
                                         </SheetHeader>
@@ -250,9 +251,9 @@ const BrowsePage = () => {
                                     </SheetContent>
                                 </Sheet>
 
-                                <p className="text-[#AEAEB2] text-sm">
+                                <p className="text-[#94A3B8] text-sm">
                                     {loading ? (
-                                        <span className="inline-block w-32 h-4 bg-[#2C2C2E] rounded animate-pulse" />
+                                        "Loading catalog..."
                                     ) : (
                                         <><span className="text-white font-semibold">{totalResults.toLocaleString()}</span> titles match</>
                                     )}
@@ -262,12 +263,12 @@ const BrowsePage = () => {
                             <div className="flex items-center gap-2">
                                 {/* Sort */}
                                 <Select value={sort} onValueChange={setSort}>
-                                    <SelectTrigger className="w-[160px] bg-[#1C1C1E] border-[#3A3A3C] text-white h-9">
+                                    <SelectTrigger className="w-[160px] bg-[#111318] border-[#262A36] text-white h-9">
                                         <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white">
+                                    <SelectContent className="bg-[#111318] border-[#262A36] text-white">
                                         {SORT_OPTIONS.map((o) => (
-                                            <SelectItem key={o.value} value={o.value} className="hover:bg-[#2C2C2E] focus:bg-[#2C2C2E]">
+                                            <SelectItem key={o.value} value={o.value} className="hover:bg-[#191C24] focus:bg-[#191C24]">
                                                 {o.label}
                                             </SelectItem>
                                         ))}
@@ -279,7 +280,8 @@ const BrowsePage = () => {
                                     variant="ghost"
                                     size="icon"
                                     onClick={() => setView("grid")}
-                                    className={`h-9 w-9 ${view === "grid" ? "text-[#E50914] bg-[#E50914]/10" : "text-[#AEAEB2] hover:text-white"}`}
+                                    className={`h-9 w-9 ${view === "grid" ? "text-[#F59E0B] bg-[#F59E0B]/10" : "text-[#94A3B8] hover:text-white"}`}
+                                    title="Grid view"
                                     aria-label="Grid view"
                                 >
                                     <LayoutGrid className="w-4 h-4" />
@@ -288,7 +290,8 @@ const BrowsePage = () => {
                                     variant="ghost"
                                     size="icon"
                                     onClick={() => setView("list")}
-                                    className={`h-9 w-9 ${view === "list" ? "text-[#E50914] bg-[#E50914]/10" : "text-[#AEAEB2] hover:text-white"}`}
+                                    className={`h-9 w-9 ${view === "list" ? "text-[#F59E0B] bg-[#F59E0B]/10" : "text-[#94A3B8] hover:text-white"}`}
+                                    title="List view"
                                     aria-label="List view"
                                 >
                                     <List className="w-4 h-4" />
@@ -303,7 +306,7 @@ const BrowsePage = () => {
                                     <button
                                         key={chip.key}
                                         onClick={() => removeChip(chip)}
-                                        className="flex items-center gap-1. px-3 py-1 rounded-full bg-[#2C2C2E] border border-[#3A3A3C] text-xs text-[#AEAEB2] hover:border-[#E50914]/60 hover:text-white transition-all group"
+                                        className="flex items-center gap-1. px-3 py-1 rounded-full bg-[#191C24] border border-[#262A36] text-xs text-[#94A3B8] hover:border-[#F59E0B]/60 hover:text-white transition-all group"
                                     >
                                         {chip.label}
                                         <X className="w-3 h-3 ml-1 opacity-50 group-hover:opacity-100" />
@@ -311,7 +314,7 @@ const BrowsePage = () => {
                                 ))}
                                 <button
                                     onClick={() => setParams(new URLSearchParams())}
-                                    className="px-3 py-1 rounded-full text-xs text-[#E50914] hover:bg-[#E50914]/10 transition-all"
+                                    className="px-3 py-1 rounded-full text-xs text-[#F59E0B] hover:bg-[#F59E0B]/10 transition-all"
                                 >
                                     Clear All
                                 </button>
@@ -321,15 +324,15 @@ const BrowsePage = () => {
                         {/* Loading skeletons */}
                         {loading && (
                             <div className="py-24">
-                                <CinematicLoader text="Decrypting Catalog..." fullScreen={false} />
+                                <CinematicLoader text="Loading catalog..." fullScreen={false} />
                             </div>
                         )}
 
                         {/* Error state */}
                         {error && !loading && (
                             <div className="flex flex-col items-center justify-center py-24 text-center">
-                                <p className="text-[#AEAEB2] mb-4">Failed to load content. Please check your connection.</p>
-                                <Button variant="outline" className="border-[#3A3A3C] text-white hover:bg-[#2C2C2E]" onClick={() => setParams(new URLSearchParams())}>
+                                <p className="text-[#94A3B8] mb-4">Failed to load content. Please check your connection.</p>
+                                <Button variant="outline" className="border-[#262A36] text-white hover:bg-[#191C24]" onClick={() => setParams(new URLSearchParams())}>
                                     Clear Filters & Retry
                                 </Button>
                             </div>
@@ -338,8 +341,8 @@ const BrowsePage = () => {
                         {/* Empty state */}
                         {!loading && !error && results.length === 0 && (
                             <div className="flex flex-col items-center justify-center py-24 text-center gap-4">
-                                <p className="text-[#AEAEB2] text-lg">No titles match your filters.</p>
-                                <Button onClick={() => setParams(new URLSearchParams())} className="bg-[#E50914] hover:bg-[#B00610] text-white">
+                                <p className="text-[#94A3B8] text-lg">No titles match your filters.</p>
+                                <Button onClick={() => setParams(new URLSearchParams())} className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C]">
                                     Clear Filters
                                 </Button>
                             </div>
@@ -361,21 +364,27 @@ const BrowsePage = () => {
                                     <div
                                         key={media.id}
                                         onClick={() => navigate(`/title/${media.id}?type=${media.mediaType ?? 'movie'}`)}
-                                        className="flex gap-4 p-4 rounded-lg bg-[#1C1C1E] border border-[#3A3A3C] hover:border-[#E50914]/50 transition-colors cursor-pointer active:scale-[0.99]"
+                                        className="flex gap-4 p-4 rounded-lg bg-[#111318] border border-[#262A36] hover:border-[#F59E0B]/50 transition-colors cursor-pointer active:scale-[0.99]"
                                     >
-                                        <img
-                                            src={`https://image.tmdb.org/t/p/w92${media.posterPath}`}
-                                            alt={media.title}
-                                            className="w-[60px] aspect-[2/3] object-cover rounded-md shrink-0 bg-[#2C2C2E]"
-                                            loading="lazy"
-                                        />
+                                        {media.posterPath ? (
+                                            <img
+                                                src={`https://image.tmdb.org/t/p/w92${media.posterPath}`}
+                                                alt={media.title}
+                                                className="w-[60px] aspect-[2/3] object-cover rounded-md shrink-0 bg-[#191C24]"
+                                                loading="lazy"
+                                            />
+                                        ) : (
+                                            <div className="w-[60px] aspect-[2/3] rounded-md shrink-0 bg-[#191C24] flex items-center justify-center text-[#64748B]">
+                                                <Film className="w-5 h-5" />
+                                            </div>
+                                        )}
                                         <div className="flex-1 min-w-0">
                                             <h3 className="text-white font-semibold truncate">{media.title}</h3>
-                                            <div className="flex items-center gap-2 mt-1 text-xs text-[#AEAEB2]">
+                                            <div className="flex items-center gap-2 mt-1 text-xs text-[#94A3B8]">
                                                 <span>{media.year}</span>
                                                 {media.rating > 0 && (
                                                     <>
-                                                        <span className="w-1 h-1 rounded-full bg-[#3A3A3C]" />
+                                                        <span className="w-1 h-1 rounded-full bg-[#262A36]" />
                                                         <span className="text-[#F5C518]">★ {media.rating.toFixed(1)}</span>
                                                     </>
                                                 )}
@@ -390,13 +399,14 @@ const BrowsePage = () => {
                         {!loading && !error && results.length > 0 && currentPage < totalPages && (
                             <div ref={observerTarget} className="flex justify-center mt-10 pb-10">
                                 {loadingMore && (
-                                    <span className="inline-block w-8 h-8 rounded-full border-4 border-[#E50914] border-t-transparent animate-spin" />
+                                    <span className="inline-block w-8 h-8 rounded-full border-4 border-[#F59E0B] border-t-transparent animate-spin" />
                                 )}
                             </div>
                         )}
                     </div>
                 </div>
             </div>
+            <Footer />
         </div>
     );
 };

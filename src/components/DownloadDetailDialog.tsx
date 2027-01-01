@@ -32,7 +32,7 @@ export const DownloadDetailDialog: React.FC<DownloadDetailDialogProps> = ({ task
     else if (isCompleted) { statusLabel = "Download Complete"; statusDetail = "File is ready for offline playback."; }
 
     const statusColor = isError
-        ? "bg-[#E50914]/10 border-[#E50914]/20 text-[#E50914]"
+        ? "bg-[#F59E0B]/10 border-[#F59E0B]/20 text-[#F59E0B]"
         : isStuck
             ? "bg-[#FF9F0A]/10 border-[#FF9F0A]/20 text-[#FF9F0A]"
             : isCompleted
@@ -63,11 +63,11 @@ export const DownloadDetailDialog: React.FC<DownloadDetailDialogProps> = ({ task
 
     return (
         <Dialog open={!!taskKey} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-w-md bg-[#1C1C1E]/95 border-[#3A3A3C] backdrop-blur-2xl text-white overflow-hidden">
+            <DialogContent className="max-w-md bg-[#111318]/95 border-[#262A36] backdrop-blur-2xl text-white overflow-hidden">
                 <DialogHeader className="pb-4 border-b border-white/5">
                     <DialogTitle className="flex items-center gap-3 text-xl font-black">
-                        <div className="w-10 h-10 rounded-lg bg-[#E50914]/10 flex items-center justify-center border border-[#E50914]/20 shrink-0">
-                            <StatusIcon className="w-5 h-5 text-[#E50914]" />
+                        <div className="w-10 h-10 rounded-lg bg-[#F59E0B]/10 flex items-center justify-center border border-[#F59E0B]/20 shrink-0">
+                            <StatusIcon className="w-5 h-5 text-[#F59E0B]" />
                         </div>
                         <span className="truncate">{task.media?.title ?? "Unknown Title"}</span>
                     </DialogTitle>
@@ -144,14 +144,14 @@ export const DownloadDetailDialog: React.FC<DownloadDetailDialogProps> = ({ task
                     <Button
                         variant="outline"
                         onClick={handleCancel}
-                        className="flex-1 border-white/10 text-white hover:bg-white/5 hover:text-[#E50914]"
+                        className="flex-1 border-white/10 text-white hover:bg-white/5 hover:text-[#F59E0B]"
                     >
                         Cancel Download
                     </Button>
 
                     {(isStuck || isError) ? (
                         <Button
-                            className="flex-1 bg-[#E50914] hover:bg-[#B00610] text-white gap-2 font-bold"
+                            className="flex-1 bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] gap-2 font-bold"
                             onClick={handleRetry}
                         >
                             <RefreshCw className="w-4 h-4" />

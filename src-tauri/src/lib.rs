@@ -26,11 +26,18 @@ struct DownloadProgress {
 const DRM_KEY: &[u8] = b"StreamVault_Secure_Offline_Key__";
 
 fn get_streamvault_dir(app: &AppHandle) -> std::path::PathBuf {
-    let downloads = app.path().download_dir().unwrap_or_else(|_| {
-        // Fallback: use app_data_dir / "StreamVault" if download_dir is unavailable
-        app.path().app_data_dir().unwrap_or_default()
-    });
-    downloads.join("StreamVault")
+    #[cfg(target_os = "android")]
+    {
+        return app.path().app_data_dir().unwrap_or_default().join("StreamVault");
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let downloads = app.path().download_dir().unwrap_or_else(|_| {
+            // Fallback: use app_data_dir / "StreamVault" if download_dir is unavailable
+            app.path().app_data_dir().unwrap_or_default()
+        });
+        downloads.join("StreamVault")
+    }
 }
 
 fn migrate_existing_downloads(app: &AppHandle) {
@@ -520,17 +527,33 @@ async fn download_media(
 
 #[tauri::command]
 fn download_torrent(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("http://") || trimmed.starts_with("https://") || trimmed.starts_with("magnet:?")) {
+        return Err("Unsupported URL scheme".into());
+    }
+    const FORBIDDEN: [char; 9] = ['\n', '\r', '"', '`', '$', '|', ';', '>', '<'];
+    if trimmed.chars().any(|c| FORBIDDEN.contains(&c)) {
+        return Err("URL contains invalid characters".into());
+    }
+
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new("cmd").args(["/C", "start", &url]).spawn().map_err(|e| e.to_string())?;
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", trimmed])
+            .spawn()
+            .map_err(|e| e.to_string())?;
     }
     #[cfg(target_os = "macos")]
     {
-        std::process::Command::new("open").arg(&url).spawn().map_err(|e| e.to_string())?;
+        std::process::Command::new("open").arg(trimmed).spawn().map_err(|e| e.to_string())?;
     }
     #[cfg(target_os = "linux")]
     {
-        std::process::Command::new("xdg-open").arg(&url).spawn().map_err(|e| e.to_string())?;
+        std::process::Command::new("xdg-open").arg(trimmed).spawn().map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "android")]
+    {
+        return Err("External URL opening on Android requires the native Intent plugin".into());
     }
     Ok(())
 }
@@ -1012,6 +1035,11 @@ async fn browse_custom_player() -> Result<Option<String>, String> {
                 }
             }
         }
+        Ok(None)
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
         Ok(None)
     }
 }
@@ -1690,14 +1718,26 @@ pub fn run() {
   let nav_plugin = tauri::plugin::Builder::<tauri::Wry, ()>::new("navigation")
     .on_navigation(|_window, url| {
         let host = url.host_str().unwrap_or("");
-        if host == "localhost" || host == "127.0.0.1" || url.scheme() == "tauri" {
+        let scheme = url.scheme();
+        if host == "localhost"
+            || host == "127.0.0.1"
+            || host == "tauri.localhost"
+            || host.ends_with(".localhost")
+            || scheme == "tauri"
+            || scheme == "asset"
+            || scheme == "ipc"
+            || scheme == "about"
+            || scheme == "data"
+            || scheme == "blob"
+        {
             return true;
         }
         
         let allowed_domains = [
             "themoviedb.org", "tmdb.org", "vidsrc.me", "vidsrc.to", "vidsrc.pro",
-            "vidsrc.net", "vidsrc.in", "vidsrc.xyz", "embed.su", "2embed.cc",
-            "vidsrc.rip", "superembed.stream"
+            "vidsrc.net", "vidsrc.in", "vidsrc.xyz", "vidsrc.cc", "vidlink.pro",
+            "embed.su", "2embed.cc", "vidsrc.rip", "superembed.stream",
+            "youtube.com", "youtube-nocookie.com", "webtor.io", "instant.io"
         ];
         
         for domain in allowed_domains.iter() {
@@ -1732,12 +1772,16 @@ pub fn run() {
       let app_handle = app.handle().clone();
       let app_data = app_handle.path().app_data_dir().unwrap();
       let streamvault_dir = get_streamvault_dir(&app_handle);
-      std::fs::create_dir_all(&streamvault_dir).unwrap();
+      if let Err(e) = std::fs::create_dir_all(&streamvault_dir) {
+          log::warn!("Could not create streamvault_dir {:?}: {}", streamvault_dir, e);
+      }
       // Migrate existing downloads from p2p_cache to Downloads/StreamVault
       migrate_existing_downloads(&app_handle);
       // Still create p2p_cache in case any code needs it
       let p2p_dir = app_data.join("p2p_cache");
-      std::fs::create_dir_all(&p2p_dir).unwrap();
+      if let Err(e) = std::fs::create_dir_all(&p2p_dir) {
+          log::warn!("Could not create p2p_dir {:?}: {}", p2p_dir, e);
+      }
       
       // 🚀 Engine starts entirely manually now via spawn_p2p_engine.
 

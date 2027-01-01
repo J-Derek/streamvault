@@ -23,7 +23,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' http://tauri.localhost https://tauri.localhost http://ipc.localhost https://ipc.localhost ipc: tauri:; script-src 'self' 'unsafe-inline' http://tauri.localhost https://tauri.localhost tauri:; style-src 'self' 'unsafe-inline' http://tauri.localhost https://tauri.localhost https://fonts.googleapis.com; font-src 'self' http://tauri.localhost https://tauri.localhost https://fonts.gstatic.com data:; img-src 'self' http://tauri.localhost https://tauri.localhost data: blob: https://image.tmdb.org https:; connect-src 'self' http://tauri.localhost https://tauri.localhost http://ipc.localhost https://ipc.localhost ipc: tauri: https://api.themoviedb.org https://torrentio.strem.fun http://127.0.0.1:* http://localhost:* ws://localhost:*; media-src 'self' blob: http://127.0.0.1:* http://localhost:* https:; frame-src 'self' https://www.youtube.com https://vidsrc.to https://embed.su https://vidlink.pro https://vidsrc.cc https://vidsrc.net https://webtor.io https://instant.io https://magnet-player.com https:;"
     }
   },
   "bundle": {

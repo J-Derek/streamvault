@@ -14,7 +14,7 @@ import VideoPlayer from "@/components/player/VideoPlayer";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-const FALLBACK_TIMEOUT_MS = 8000;
+const FALLBACK_TIMEOUT_MS = 15000;
 
 const isTauri = typeof window !== 'undefined' &&
   ('__TAURI_INTERNALS__' in window || '__TAURI__' in window || 'isTauri' in window);
@@ -146,8 +146,8 @@ const PlayerPage = () => {
                 : `https://${selectedProvider.domain}/embed/tv/${contentId}/${season}/${episode}`;
         } else if (fmt === "vidlink") {
             url = isMovie
-                ? `https://${selectedProvider.domain}/movie/${contentId}`
-                : `https://${selectedProvider.domain}/tv/${contentId}/${season}/${episode}`;
+                ? `https://${selectedProvider.domain}/movie/${numId}`
+                : `https://${selectedProvider.domain}/tv/${numId}/${season}/${episode}`;
         } else if (fmt === "embed-su") {
             url = isMovie
                 ? `https://embed.su/embed/movie/${numId}`
@@ -189,13 +189,13 @@ const PlayerPage = () => {
         setProviderFailed(false);
         iframeKey.current++;
         if (fallbackTimer.current) clearTimeout(fallbackTimer.current);
-        if (sourceParam !== "torrentio") {
+        if (sourceParam !== "torrentio" && meta?.vidsrcUrl) {
             fallbackTimer.current = setTimeout(triggerFallback, FALLBACK_TIMEOUT_MS);
         }
         return () => {
             if (fallbackTimer.current) clearTimeout(fallbackTimer.current);
         };
-    }, [sourceParam, triggerFallback]);
+    }, [sourceParam, meta?.vidsrcUrl, triggerFallback]);
 
     // Automatically spawn P2P engine and start torrent download/stream when watching via torrentio
     const retryP2p = useRef<(() => void) | null>(null);
@@ -283,22 +283,22 @@ const PlayerPage = () => {
     }, [handleMouseMove]);
 
     if (isLoading) {
-        return <div className="w-screen h-screen bg-[#0D0D0D] flex items-center justify-center text-white gap-3 scale-110">
-            <div className="w-8 h-8 rounded-full border-2 border-[#E50914] border-t-transparent animate-spin" />
+        return <div className="w-screen h-screen bg-[#08090C] flex items-center justify-center text-white gap-3 scale-110">
+            <div className="w-8 h-8 rounded-full border-2 border-[#F59E0B] border-t-transparent animate-spin" />
             <span className="font-black text-xs uppercase tracking-widest animate-pulse">Preparing your stream...</span>
         </div>;
     }
 
     if (queryError || !meta) {
-        return <div className="w-screen h-screen bg-[#0D0D0D] flex flex-col items-center justify-center text-white p-10 text-center gap-6">
+        return <div className="w-screen h-screen bg-[#08090C] flex flex-col items-center justify-center text-white p-10 text-center gap-6">
             <div className="p-4 rounded-full bg-red-500/10 border border-red-500/20">
-                <AlertTriangle className="w-12 h-12 text-[#E50914]" />
+                <AlertTriangle className="w-12 h-12 text-[#F59E0B]" />
             </div>
             <div>
                 <h2 className="text-2xl font-black mb-2 uppercase">Extraction Failed</h2>
-                <p className="text-[#AEAEB2] max-w-md">The media metadata could not be fetched. Check your internet connection or try another title.</p>
+                <p className="text-[#94A3B8] max-w-md">The media metadata could not be fetched. Check your internet connection or try another title.</p>
             </div>
-            <Button onClick={() => navigate(-1)} className="bg-[#E50914] hover:bg-[#B00610] rounded-full px-8">Return to Browse</Button>
+            <Button onClick={() => navigate(-1)} className="bg-[#F59E0B] hover:bg-[#D97706] rounded-full px-8">Return to Browse</Button>
         </div>;
     }
 
@@ -336,7 +336,7 @@ const PlayerPage = () => {
                                     {(!isOffline || !!infoHash) && <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>}
                                 </DropdownMenuTrigger>
                                 {(!isOffline || !!infoHash) && (
-                                    <DropdownMenuContent align="start" className="bg-[#1C1C1E] border-white/10 text-white min-w-[200px]">
+                                    <DropdownMenuContent align="start" className="bg-[#111318] border-white/10 text-white min-w-[200px]">
                                         {nonTorrentProviders.map((p) => (
                                             <DropdownMenuItem 
                                                 key={p.id} 
@@ -347,7 +347,7 @@ const PlayerPage = () => {
                                                 {p.name}
                                             </DropdownMenuItem>
                                         ))}
-                                        <DropdownMenuItem onClick={handleTorrentFallback} className="cursor-pointer text-[#E50914] focus:text-[#B00610]">
+                                        <DropdownMenuItem onClick={handleTorrentFallback} className="cursor-pointer text-[#F59E0B] focus:text-[#D97706]">
                                             <Magnet className="w-3.5 h-3.5 mr-2" />
                                             Stream from Torrent
                                         </DropdownMenuItem>
@@ -357,11 +357,11 @@ const PlayerPage = () => {
 
                             {sourceParam === "torrentio" && infoHash && (
                                 <DropdownMenu>
-                                    <DropdownMenuTrigger className="flex items-center gap-1 text-[#E50914]/80 text-[10px] uppercase tracking-widest hover:text-[#E50914] transition-colors focus:outline-none animate-pulse">
+                                    <DropdownMenuTrigger className="flex items-center gap-1 text-[#F59E0B]/80 text-[10px] uppercase tracking-widest hover:text-[#F59E0B] transition-colors focus:outline-none animate-pulse">
                                         Mirror: {queryParams.get("mirror") || "webtor"}
                                         <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                                     </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="start" className="bg-[#1C1C1E] border-white/10 text-white min-w-[180px]">
+                                    <DropdownMenuContent align="start" className="bg-[#111318] border-white/10 text-white min-w-[180px]">
                                         {isTauri && (
                                             <DropdownMenuItem 
                                                 onClick={() => {
@@ -415,7 +415,7 @@ const PlayerPage = () => {
             {/* P2P Loading Overlay — only for torrent sources */}
             {p2pLoading && sourceParam === "torrentio" && (
                 <div className="absolute inset-0 z-[90] bg-black/80 flex flex-col items-center justify-center gap-4 pointer-events-none">
-                    <div className="w-12 h-12 rounded-full border-[3px] border-[#E50914] border-t-transparent animate-spin" />
+                    <div className="w-12 h-12 rounded-full border-[3px] border-[#F59E0B] border-t-transparent animate-spin" />
                     <p className="text-white text-sm font-bold uppercase tracking-widest animate-pulse">Starting P2P Engine…</p>
                 </div>
             )}
@@ -424,12 +424,12 @@ const PlayerPage = () => {
             {p2pError && (
                 <div className="absolute top-24 left-1/2 -translate-x-1/2 z-[95] max-w-lg w-full px-4 pointer-events-auto">
                     <div className="flex items-center gap-3 bg-red-500/10 border border-red-500/30 rounded-xl px-5 py-3 backdrop-blur-sm">
-                        <AlertTriangle className="w-5 h-5 text-[#E50914] shrink-0" />
+                        <AlertTriangle className="w-5 h-5 text-[#F59E0B] shrink-0" />
                         <p className="text-white/90 text-sm flex-1 truncate">{p2pError}</p>
                         <Button
                             size="sm"
                             onClick={() => retryP2p.current?.()}
-                            className="bg-[#E50914] hover:bg-[#B00610] text-white rounded-lg px-4 shrink-0"
+                            className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] rounded-lg px-4 shrink-0"
                         >
                             <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Retry
                         </Button>
@@ -446,10 +446,10 @@ const PlayerPage = () => {
                         </div>
                         <div>
                             <h2 className="text-white text-xl font-bold mb-1">Offline file not found</h2>
-                            <p className="text-[#AEAEB2] text-sm">The downloaded file could not be located on disk. It may have been moved or deleted. Try downloading again.</p>
+                            <p className="text-[#94A3B8] text-sm">The downloaded file could not be located on disk. It may have been moved or deleted. Try downloading again.</p>
                         </div>
                         <div className="flex gap-3">
-                            <Button onClick={() => navigate(`/title/${numId}`)} className="bg-[#E50914] hover:bg-[#B00610] rounded-full px-6">Go Back</Button>
+                            <Button onClick={() => navigate(`/title/${numId}`)} className="bg-[#F59E0B] hover:bg-[#D97706] rounded-full px-6">Go Back</Button>
                             <Button onClick={() => navigate("/downloads")} variant="outline" className="rounded-full px-6">Downloads</Button>
                         </div>
                     </div>
@@ -483,7 +483,7 @@ const PlayerPage = () => {
                         </div>
                         <div>
                             <h2 className="text-white text-xl font-bold mb-1">Server not responding?</h2>
-                            <p className="text-[#AEAEB2] text-sm">The current source may be blocked or unavailable. Try another server below.</p>
+                            <p className="text-[#94A3B8] text-sm">The current source may be blocked or unavailable. Try another server below.</p>
                         </div>
                         <div className="flex flex-wrap gap-2 justify-center">
                             {nonTorrentProviders.map(p => (
@@ -492,8 +492,8 @@ const PlayerPage = () => {
                                     onClick={() => switchProvider(p.id)}
                                     className={`px-4 py-2 rounded-lg text-sm font-medium transition-all border ${
                                         p.id === sourceParam
-                                            ? "bg-[#E50914] border-[#E50914] text-white"
-                                            : "bg-[#1C1C1E] border-[#3A3A3C] text-[#AEAEB2] hover:border-[#636366] hover:text-white"
+                                            ? "bg-[#F59E0B] border-[#F59E0B] text-[#08090C]"
+                                            : "bg-[#111318] border-[#262A36] text-[#94A3B8] hover:border-[#64748B] hover:text-white"
                                     }`}
                                 >
                                     {p.name}
@@ -519,7 +519,7 @@ const PlayerPage = () => {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => { setProviderFailed(false); iframeKey.current++; }}
-                                className="gap-2 text-[#AEAEB2]"
+                                className="gap-2 text-[#94A3B8]"
                             >
                                 <RefreshCw className="w-4 h-4" /> Retry current
                             </Button>
@@ -527,7 +527,7 @@ const PlayerPage = () => {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => navigate(`/title/${numId}`)}
-                                className="text-[#AEAEB2]"
+                                className="text-[#94A3B8]"
                             >
                                 Go Back
                             </Button>
@@ -535,7 +535,7 @@ const PlayerPage = () => {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => navigate("/")}
-                                className="text-[#AEAEB2]"
+                                className="text-[#94A3B8]"
                             >
                                 Home
                             </Button>

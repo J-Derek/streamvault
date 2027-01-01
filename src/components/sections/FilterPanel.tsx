@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -28,6 +29,7 @@ const STATUS_OPTIONS = [
 
 const FilterPanel = () => {
     const [params, setParams] = useSearchParams();
+    const [showAllGenres, setShowAllGenres] = useState(false);
 
     const { data: genreData } = useQuery({
         queryKey: ["genres", "movie"],
@@ -90,15 +92,15 @@ const FilterPanel = () => {
         <aside className="w-full flex flex-col gap-6 text-white">
             {/* Content Type */}
             <div>
-                <h3 className="text-xs font-bold uppercase tracking-widest text-[#636366] mb-3">Content Type</h3>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B] mb-3">Content Type</h3>
                 <div className="flex flex-col gap-2">
                     {TYPE_OPTIONS.map((opt) => (
                         <button
                             key={opt.value}
                             onClick={() => setParam("type", opt.value)}
                             className={`text-left px-3 py-2 rounded-md text-sm font-medium transition-all ${getType() === opt.value
-                                    ? "bg-[#E50914]/20 text-[#E50914] border border-[#E50914]/40"
-                                    : "text-[#AEAEB2] hover:text-white hover:bg-[#2C2C2E]"
+                                    ? "bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40"
+                                    : "text-[#94A3B8] hover:text-white hover:bg-[#191C24]"
                                 }`}
                         >
                             {opt.label}
@@ -109,30 +111,50 @@ const FilterPanel = () => {
 
             {/* Genres */}
             <div>
-                <h3 className="text-xs font-bold uppercase tracking-widest text-[#636366] mb-3">Genre</h3>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B] mb-3">Genre</h3>
                 <div className="flex flex-wrap gap-2">
-                    {genreData?.genres.map((genre) => {
-                        const selected = getGenres_().includes(genre.id);
+                    {(() => {
+                        const allGenres = genreData?.genres ?? [];
+                        const selectedIds = getGenres_();
+                        const visibleGenres = showAllGenres
+                            ? allGenres
+                            : allGenres.filter((g, idx) => idx < 6 || selectedIds.includes(g.id));
                         return (
-                            <button
-                                key={genre.id}
-                                onClick={() => toggleGenre(genre.id)}
-                                className={`px-3 py-1 rounded-full text-xs font-medium transition-all border ${selected
-                                        ? "bg-[#E50914] text-white border-[#E50914]"
-                                        : "bg-[#1C1C1E] text-[#AEAEB2] border-[#3A3A3C] hover:border-[#636366] hover:text-white"
-                                    }`}
-                            >
-                                {genre.name}
-                            </button>
+                            <>
+                                {visibleGenres.map((genre) => {
+                                    const selected = selectedIds.includes(genre.id);
+                                    return (
+                                        <button
+                                            key={genre.id}
+                                            onClick={() => toggleGenre(genre.id)}
+                                            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors border min-h-[32px] ${selected
+                                                    ? "bg-[#F59E0B] text-[#08090C] border-[#F59E0B]"
+                                                    : "bg-[#111318] text-[#94A3B8] border-[#262A36] hover:border-[#64748B] hover:text-white"
+                                                }`}
+                                        >
+                                            {genre.name}
+                                        </button>
+                                    );
+                                })}
+                                {allGenres.length > 6 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAllGenres((prev) => !prev)}
+                                        className="px-3 py-1.5 rounded-full text-xs font-semibold text-[#F59E0B] hover:text-white transition-colors min-h-[32px]"
+                                    >
+                                        {showAllGenres ? "Show less" : `Show all (${allGenres.length})`}
+                                    </button>
+                                )}
+                            </>
                         );
-                    })}
+                    })()}
                 </div>
             </div>
 
             {/* Rating */}
             <div>
                 <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-[#636366]">Rating</h3>
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B]">Rating</h3>
                     <span className="text-sm font-medium text-[#F5C518]">
                         ★ {getRating().toFixed(1)} and above
                     </span>
@@ -143,21 +165,21 @@ const FilterPanel = () => {
                     step={0.5}
                     value={[getRating()]}
                     onValueChange={([val]) => setParam("rating", val > 0 ? String(val) : "")}
-                    className="[&_[data-orientation=horizontal]]:bg-[#3A3A3C] [&_[role=slider]]:bg-[#E50914] [&_.range]:bg-[#E50914]"
+                    className="[&_[data-orientation=horizontal]]:bg-[#262A36] [&_[role=slider]]:bg-[#F59E0B] [&_.range]:bg-[#F59E0B]"
                 />
             </div>
 
             {/* Duration */}
             <div>
-                <h3 className="text-xs font-bold uppercase tracking-widest text-[#636366] mb-3">Duration</h3>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B] mb-3">Duration</h3>
                 <div className="flex flex-col gap-2">
                     {DURATION_OPTIONS.map((opt) => (
                         <button
                             key={opt.value}
                             onClick={() => setParam("duration", getDuration() === opt.value ? "" : opt.value)}
                             className={`text-left px-3 py-2 rounded-md text-sm font-medium transition-all ${getDuration() === opt.value
-                                    ? "bg-[#E50914]/20 text-[#E50914] border border-[#E50914]/40"
-                                    : "text-[#AEAEB2] hover:text-white hover:bg-[#2C2C2E]"
+                                    ? "bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40"
+                                    : "text-[#94A3B8] hover:text-white hover:bg-[#191C24]"
                                 }`}
                         >
                             {opt.label}
@@ -168,7 +190,7 @@ const FilterPanel = () => {
 
             {/* Status */}
             <div>
-                <h3 className="text-xs font-bold uppercase tracking-widest text-[#636366] mb-3">Status</h3>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B] mb-3">Status</h3>
                 <div className="flex flex-col gap-2">
                     {STATUS_OPTIONS.map((opt) => (
                         <label key={opt.value} className="flex items-center gap-2.5 cursor-pointer group">
@@ -176,9 +198,9 @@ const FilterPanel = () => {
                                 id={`status-${opt.value}`}
                                 checked={getStatuses().includes(opt.value)}
                                 onCheckedChange={() => toggleStatus(opt.value)}
-                                className="border-[#3A3A3C] data-[state=checked]:bg-[#E50914] data-[state=checked]:border-[#E50914]"
+                                className="border-[#262A36] data-[state=checked]:bg-[#F59E0B] data-[state=checked]:border-[#F59E0B]"
                             />
-                            <span className="text-sm text-[#AEAEB2] group-hover:text-white transition-colors">
+                            <span className="text-sm text-[#94A3B8] group-hover:text-white transition-colors">
                                 {opt.label}
                             </span>
                         </label>
@@ -189,8 +211,8 @@ const FilterPanel = () => {
             {/* Year Range */}
             <div>
                 <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-[#636366]">Year Range</h3>
-                    <span className="text-sm text-[#AEAEB2]">
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B]">Year Range</h3>
+                    <span className="text-sm text-[#94A3B8]">
                         {getYearFrom()} — {getYearTo()}
                     </span>
                 </div>
@@ -206,7 +228,7 @@ const FilterPanel = () => {
                         next.delete("page");
                         setParams(next);
                     }}
-                    className="[&_[data-orientation=horizontal]]:bg-[#3A3A3C] [&_[role=slider]]:bg-[#E50914] [&_.range]:bg-[#E50914]"
+                    className="[&_[data-orientation=horizontal]]:bg-[#262A36] [&_[role=slider]]:bg-[#F59E0B] [&_.range]:bg-[#F59E0B]"
                 />
             </div>
 
@@ -215,7 +237,7 @@ const FilterPanel = () => {
                 <Button
                     variant="ghost"
                     onClick={clearAll}
-                    className="w-full text-[#AEAEB2] hover:text-[#E50914] border border-[#3A3A3C] hover:border-[#E50914]/40 transition-all gap-2"
+                    className="w-full text-[#94A3B8] hover:text-[#F59E0B] border border-[#262A36] hover:border-[#F59E0B]/40 transition-all gap-2"
                 >
                     <X className="w-4 h-4" />
                     Clear All Filters

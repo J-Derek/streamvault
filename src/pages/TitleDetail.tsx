@@ -88,7 +88,7 @@ const StarRating = ({ score }: StarRatingProps) => {
                     ? <Star key={i} className="w-4 h-4 fill-[#F5C518] text-[#F5C518]" />
                     : half
                         ? <StarHalf key={i} className="w-4 h-4 fill-[#F5C518] text-[#F5C518]" />
-                        : <Star key={i} className="w-4 h-4 text-[#3A3A3C]" />;
+                        : <Star key={i} className="w-4 h-4 text-[#262A36]" />;
             })}
             <span className="text-[#F5C518] text-sm font-medium ml-1">{score.toFixed(1)}</span>
         </div>
@@ -98,7 +98,7 @@ const StarRating = ({ score }: StarRatingProps) => {
 const STATUS_COLORS: Record<string, string> = {
     completed: "bg-[#34C759]/20 text-[#34C759]",
     ongoing: "bg-[#00B4D8]/20 text-[#00B4D8]",
-    cancelled: "bg-[#636366]/20 text-[#636366]",
+    cancelled: "bg-[#64748B]/20 text-[#64748B]",
     new: "bg-[#BF5AF2]/20 text-[#BF5AF2]",
     leaving: "bg-[#FF9F0A]/20 text-[#FF9F0A]",
 };
@@ -221,18 +221,18 @@ const TitleDetailPage = () => {
     // ─── Loading skeleton ───
     if (isError) {
         return (
-            <div className="min-h-screen bg-[#0D0D0D] flex items-center justify-center">
+            <div className="min-h-screen bg-[#08090C] flex items-center justify-center">
                 <div className="text-center max-w-md px-4">
-                    <div className="w-20 h-20 rounded-full bg-[#E50914]/10 flex items-center justify-center mx-auto mb-6">
+                    <div className="w-20 h-20 rounded-full bg-[#F59E0B]/10 flex items-center justify-center mx-auto mb-6">
                         <span className="text-3xl">?</span>
                     </div>
                     <h2 className="text-xl font-bold mb-2">Couldn't load this title</h2>
-                    <p className="text-[#AEAEB2] mb-8">
+                    <p className="text-[#94A3B8] mb-8">
                         We couldn't find details for this title. It might not exist or there was a network error.
                     </p>
                     <button
                         onClick={() => navigate(-1)}
-                        className="bg-[#E50914] hover:bg-[#B00610] text-white px-8 py-2 rounded-lg font-semibold transition-colors"
+                        className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] px-8 py-2 rounded-lg font-semibold transition-colors"
                     >
                         Go Back
                     </button>
@@ -242,7 +242,7 @@ const TitleDetailPage = () => {
     }
 
     if (isLoading || !details) {
-        return <CinematicLoader text="Decrypting Title Details..." />;
+        return <CinematicLoader text="Loading title details..." />;
     }
 
     const isMovie = mediaType === "movie";
@@ -264,14 +264,14 @@ const TitleDetailPage = () => {
     const isLeaving = status === "leaving";
 
     return (
-        <div className="min-h-screen bg-[#0D0D0D]">
+        <div className="min-h-screen bg-[#08090C]">
             <Navbar />
 
             {/* Back button */}
             {showBack && (
                 <button
                     onClick={() => navigate(-1)}
-                    className="fixed top-20 left-4 z-40 flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0D0D0D]/80 backdrop-blur-sm border border-[#3A3A3C] text-[#AEAEB2] hover:text-white transition-all text-sm"
+                    className="fixed top-20 left-4 z-40 flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#08090C]/80 backdrop-blur-sm border border-[#262A36] text-[#94A3B8] hover:text-white transition-all text-sm"
                 >
                     <ChevronLeft className="w-4 h-4" />
                     Back
@@ -283,16 +283,17 @@ const TitleDetailPage = () => {
                 className="relative w-full min-h-[65vh] flex items-end overflow-hidden"
                 style={{ background: `url(${backdropUrl(d.backdrop_path, "w1280")}) center/cover no-repeat` }}
             >
-                {/* Gradient overlays */}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D] via-[#0D0D0D]/30 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#0D0D0D]/90 via-[#0D0D0D]/20 to-transparent" />
+                {/* Gradient overlays (strong enough for readable text over bright backdrops) */}
+                <div className="absolute inset-0 bg-[#08090C]/35" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#08090C] via-[#08090C]/75 to-[#08090C]/35" />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#08090C]/95 via-[#08090C]/55 to-transparent" />
 
-                {/* Poster â€” desktop only */}
-                <div className="absolute right-8 bottom-0 hidden lg:block z-10">
+                {/* Poster — desktop only (contained inside hero so it never overlaps tab bar) */}
+                <div className="hidden lg:block absolute right-8 bottom-8 z-10 pointer-events-none">
                     <img
                         src={posterUrl(d.poster_path, "w342")}
                         alt={title}
-                        className="w-[185px] rounded-xl shadow-2xl border border-[#3A3A3C]"
+                        className="w-[180px] rounded-xl shadow-2xl border border-[#262A36]"
                     />
                 </div>
 
@@ -303,14 +304,14 @@ const TitleDetailPage = () => {
                         <h1 className="text-white font-black text-[28px] md:text-[48px] leading-tight">{title}</h1>
 
                         {/* Metadata */}
-                        <div className="flex flex-wrap items-center gap-2 text-sm text-[#AEAEB2]">
+                        <div className="flex flex-wrap items-center gap-2 text-sm text-[#94A3B8]">
                             {year && <span>{year}</span>}
                             {runtime && <><span className="w-1 h-1 rounded-full bg-current" /><span>{runtime}</span></>}
                             {d.original_language && (
                                 <><span className="w-1 h-1 rounded-full bg-current" />
                                     <span className="uppercase">{d.original_language}</span></>
                             )}
-                            {status && (
+                            {status && (mediaType === "tv" || status === "leaving") && (
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${STATUS_COLORS[status] ?? ""}`}>
                                     {status}
                                 </span>
@@ -321,7 +322,7 @@ const TitleDetailPage = () => {
                         {d.vote_average > 0 && (
                             <div className="flex items-center gap-2">
                                 <StarRating score={d.vote_average} />
-                                <span className="text-[#AEAEB2] text-xs">({(d.vote_count ?? 0).toLocaleString()} votes)</span>
+                                <span className="text-[#94A3B8] text-xs">({(d.vote_count ?? 0).toLocaleString()} votes)</span>
                             </div>
                         )}
 
@@ -331,7 +332,7 @@ const TitleDetailPage = () => {
                                 <Link
                                     key={g.id}
                                     to={`/browse?genres=${g.id}`}
-                                    className="px-3 py-1 rounded-full border border-[#3A3A3C] text-xs text-[#AEAEB2] hover:border-[#636366] hover:text-white transition-all"
+                                    className="px-3 py-1 rounded-full border border-[#262A36] text-xs text-[#94A3B8] hover:border-[#64748B] hover:text-white transition-all"
                                 >
                                     {g.name}
                                 </Link>
@@ -340,7 +341,7 @@ const TitleDetailPage = () => {
 
                         {/* Synopsis */}
                         {d.overview && (
-                            <p className="text-[#AEAEB2] text-sm md:text-base leading-relaxed line-clamp-3 max-w-md">
+                            <p className="text-[#94A3B8] text-sm md:text-base leading-relaxed line-clamp-3 max-w-md">
                                 {d.overview}
                             </p>
                         )}
@@ -348,23 +349,23 @@ const TitleDetailPage = () => {
                         {/* CTA buttons */}
                         <div className="flex flex-wrap gap-3 pt-1">
                             {isTauri && useDownloadStore.getState().offlineLibrary[numId] ? (
-                                <Button onClick={() => openInExternalPlayer(numId, toast)} className="gap-2 bg-[#E50914] hover:bg-[#B00610] text-white border-none h-11">
+                                <Button onClick={() => openInExternalPlayer(numId, toast)} className="gap-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] border-none h-11">
                                     <Play className="w-5 h-5 fill-current" />
                                     Play {mediaType === "tv" ? `S${selectedSeason}:E${selectedEpisode}` : "Now"} in {getPlayerLabel()}
                                 </Button>
                             ) : (
-                                <Link to={`/watch/${numId}?type=${mediaType}${mediaType === "tv" ? `&s=${selectedSeason}&e=${selectedEpisode}` : ""}`}>
-                                    <Button className="gap-2 bg-[#E50914] hover:bg-[#B00610] text-white border-none h-11">
+                                <Button asChild className="gap-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] border-none h-11">
+                                    <Link to={`/watch/${numId}?type=${mediaType}${mediaType === "tv" ? `&s=${selectedSeason}&e=${selectedEpisode}` : ""}`}>
                                         <Play className="w-5 h-5 fill-current" />
                                         Play {mediaType === "tv" ? `S${selectedSeason}:E${selectedEpisode}` : "Now"}
-                                    </Button>
-                                </Link>
+                                    </Link>
+                                </Button>
                             )}
 
                             {details?.videos?.results?.find((v: any) => v.type === 'Trailer') && (
                                 <Dialog>
                                     <DialogTrigger asChild>
-                                        <Button variant="outline" className="gap-2 bg-[#1C1C1E] border-[#3A3A3C] text-white hover:bg-[#2C2C2E] h-11 px-5">
+                                        <Button variant="outline" className="gap-2 bg-[#111318] border-[#262A36] text-white hover:bg-[#191C24] h-11 px-5">
                                             <Play className="w-5 h-5" />
                                             Trailer
                                         </Button>
@@ -388,7 +389,7 @@ const TitleDetailPage = () => {
                                     onClick={handleWatchlist}
                                     className={`gap-2 h-11 rounded-r-none border-r-0 ${inWatchlist
                                         ? "bg-[#34C759]/10 border-[#34C759]/40 text-[#34C759] hover:bg-[#34C759]/20"
-                                        : "bg-[#2C2C2E] border-[#3A3A3C] text-white hover:bg-[#3A3A3C]"
+                                        : "bg-[#191C24] border-[#262A36] text-white hover:bg-[#262A36]"
                                         }`}
                                 >
                                     {inWatchlist ? <Check className="w-4 h-4" /> : <Plus className="w-5 h-5" />}
@@ -401,13 +402,13 @@ const TitleDetailPage = () => {
                                                 <ChevronDown className="w-4 h-4" />
                                             </Button>
                                         </DropdownMenuTrigger>
-                                        <DropdownMenuContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white">
+                                        <DropdownMenuContent className="bg-[#111318] border-[#262A36] text-white">
                                             {(["watching", "done", "paused", "want"] as WatchStatus[]).map(s => (
-                                                <DropdownMenuItem key={s} onClick={() => handleStatusChange(s)} className="hover:bg-[#2C2C2E] cursor-pointer capitalize">
+                                                <DropdownMenuItem key={s} onClick={() => handleStatusChange(s)} className="hover:bg-[#191C24] cursor-pointer capitalize">
                                                     Move to {s === "want" ? "Want to Watch" : s}
                                                 </DropdownMenuItem>
                                             ))}
-                                            <DropdownMenuItem onClick={() => { removeItem(numId); toast({ title: "Removed from watchlist" }); }} className="text-[#E50914] hover:bg-[#2C2C2E] cursor-pointer">
+                                            <DropdownMenuItem onClick={() => { removeItem(numId); toast({ title: "Removed from watchlist" }); }} className="text-[#F59E0B] hover:bg-[#191C24] cursor-pointer">
                                                 Remove from list
                                             </DropdownMenuItem>
                                         </DropdownMenuContent>
@@ -428,22 +429,22 @@ const TitleDetailPage = () => {
                         </div>
                         {/* Watch providers */}
                         <div className="flex items-center gap-3 flex-wrap mt-4">
-                            <span className="text-[#636366] text-xs font-semibold uppercase tracking-wider">Official Streams:</span>
+                            <span className="text-[#64748B] text-xs font-semibold uppercase tracking-wider">Official Streams:</span>
                             {flatrateProviders.length > 0 ? (
                                 flatrateProviders.slice(0, 5).map((p: any) => (
                                     <div key={p.provider_id} className="relative group/prov">
                                         <img
                                             src={profileUrl(p.logo_path, "w92")}
                                             alt={p.provider_name}
-                                            className="w-7 h-7 rounded-md object-cover border border-[#3A3A3C]"
+                                            className="w-7 h-7 rounded-md object-cover border border-[#262A36]"
                                         />
-                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-[#1C1C1E] text-white text-[10px] rounded opacity-0 group-hover/prov:opacity-100 transition-opacity whitespace-nowrap border border-[#3A3A3C] pointer-events-none">
+                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-[#111318] text-white text-[10px] rounded opacity-0 group-hover/prov:opacity-100 transition-opacity whitespace-nowrap border border-[#262A36] pointer-events-none">
                                             {p.provider_name}
                                         </div>
                                     </div>
                                 ))
                             ) : (
-                                <span className="text-[#636366] text-xs">Not available on official platforms</span>
+                                <span className="text-[#64748B] text-xs">Not available on official platforms</span>
                             )}
                         </div>
 
@@ -452,7 +453,7 @@ const TitleDetailPage = () => {
                             <AccordionItem value="streams" className="border-b border-white/[0.05]">
                                 <AccordionTrigger className="hover:no-underline py-3 px-1 text-left [&[data-state=open]>svg]:rotate-180">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-1.5 h-3.5 bg-[#E50914] rounded-full shrink-0" />
+                                        <div className="w-1.5 h-3.5 bg-[#F59E0B] rounded-full shrink-0" />
                                         <span className="text-[11px] font-black uppercase tracking-[0.2em] text-white flex items-center gap-2">
                                             Verified Real-Time Streams
                                             {isLoadingTorrents && (
@@ -511,18 +512,18 @@ const TitleDetailPage = () => {
             {/* TAB BAR */}
             <div className="max-w-[1200px] mx-auto px-4 md:px-8">
                 <Tabs defaultValue={mediaType === "tv" ? "episodes" : "overview"} className="mt-0">
-                    <TabsList className="w-full justify-start bg-[#1C1C1E] border-b border-[#3A3A3C] rounded-none px-0 h-auto sticky top-16 z-20">
+                    <TabsList className="w-full justify-start bg-[#111318] border-b border-[#262A36] rounded-none px-0 h-auto sticky top-16 z-20">
                         {[...(mediaType === "tv" ? ["episodes"] : []), "overview", "cast", "similar", "reviews"].map((tab) => (
-                            <TabsTrigger key={tab} value={tab} className="capitalize px-6 py-3 rounded-none data-[state=active]:text-white data-[state=active]:border-b-2 data-[state=active]:border-[#E50914] data-[state=inactive]:text-[#AEAEB2] bg-transparent hover:text-white transition-colors">
+                            <TabsTrigger key={tab} value={tab} className="capitalize px-6 py-3 rounded-none data-[state=active]:text-white data-[state=active]:border-b-2 data-[state=active]:border-[#F59E0B] data-[state=inactive]:text-[#94A3B8] bg-transparent hover:text-white transition-colors">
                                 {tab === "cast" ? "Cast & Crew" : tab.charAt(0).toUpperCase() + tab.slice(1)}
                             </TabsTrigger>
                         ))}
                     </TabsList>
 
                     <TabsContent value="overview" className="py-8 space-y-6">
-                        {d.tagline && <p className="text-[#AEAEB2] italic text-base">"{d.tagline}"</p>}
+                        {d.tagline && <p className="text-[#94A3B8] italic text-base">"{d.tagline}"</p>}
                         {d.overview && <p className="text-white leading-relaxed">{d.overview}</p>}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 bg-[#1C1C1E] rounded-xl p-6 border border-[#3A3A3C]">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 bg-[#111318] rounded-xl p-6 border border-[#262A36]">
                             {[
                                 { label: "Status", value: d.status },
                                 { label: "Original Language", value: d.original_language?.toUpperCase() },
@@ -530,7 +531,7 @@ const TitleDetailPage = () => {
                                 { label: "Production Companies", value: (d.production_companies ?? []).map((c: any) => c.name).join(", ") },
                             ].filter((row) => row.value).map(({ label, value }) => (
                                 <div key={label}>
-                                    <p className="text-[#636366] text-xs uppercase tracking-wider mb-0.5">{label}</p>
+                                    <p className="text-[#64748B] text-xs uppercase tracking-wider mb-0.5">{label}</p>
                                     <p className="text-white text-sm">{value}</p>
                                 </div>
                             ))}
@@ -545,12 +546,12 @@ const TitleDetailPage = () => {
                         ].filter(({ people }) => people.length > 0).map(({ label, people, getSubtitle }) => (
                             <div key={label}>
                                 <h3 className="text-white font-bold text-lg mb-4">{label}</h3>
-                                <div className="flex gap-4 overflow-x-auto pb-2">
+                                <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
                                     {people.map((person: any) => (
                                         <div key={`${person.id}-${person.character ?? person.job}`} className="flex-shrink-0 w-[100px] text-center">
-                                            <img src={profileUrl(person.profile_path, "w185")} alt={person.name} className="w-24 h-24 rounded-full object-cover mx-auto bg-[#1C1C1E] border-2 border-[#3A3A3C]" loading="lazy" />
+                                            <img src={profileUrl(person.profile_path, "w185")} alt={person.name} className="w-24 h-24 rounded-full object-cover mx-auto bg-[#111318] border-2 border-[#262A36]" loading="lazy" />
                                             <p className="text-white text-xs font-semibold mt-2 leading-tight">{person.name}</p>
-                                            <p className="text-[#636366] text-[11px] mt-0.5 line-clamp-2">{getSubtitle(person)}</p>
+                                            <p className="text-[#64748B] text-[11px] mt-0.5 line-clamp-2">{getSubtitle(person)}</p>
                                         </div>
                                     ))}
                                 </div>
@@ -560,18 +561,18 @@ const TitleDetailPage = () => {
 
                     <TabsContent value="similar" className="py-8">
                         {similar.length === 0 ? (
-                            <p className="text-[#AEAEB2] text-center py-12">No similar titles found.</p>
+                            <p className="text-[#94A3B8] text-center py-12">No similar titles found.</p>
                         ) : (
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
                                 {similar.map((item: any) => {
                                     const m = normalizeMedia(item, mediaType);
                                     return (
                                         <Link to={`/title/${m.id}?type=${mediaType}`} key={m.id} className="group block">
-                                            <div className="aspect-[2/3] rounded-lg overflow-hidden bg-[#1C1C1E] group-hover:scale-105 transition-transform">
+                                            <div className="aspect-[2/3] rounded-lg overflow-hidden bg-[#111318] group-hover:scale-105 transition-transform">
                                                 <img src={posterUrl(m.posterPath, "w342")} alt={m.title} className="w-full h-full object-cover" loading="lazy" />
                                             </div>
                                             <p className="text-white text-sm font-medium mt-2 truncate">{m.title}</p>
-                                            {m.year && <p className="text-[#AEAEB2] text-xs">{m.year}</p>}
+                                            {m.year && <p className="text-[#94A3B8] text-xs">{m.year}</p>}
                                         </Link>
                                     );
                                 })}
@@ -581,9 +582,9 @@ const TitleDetailPage = () => {
 
                     <TabsContent value="reviews" className="py-8">
                         {reviews.length === 0 ? (
-                            <p className="text-[#AEAEB2] text-center py-12">No reviews yet.</p>
+                            <p className="text-[#94A3B8] text-center py-12">No reviews yet.</p>
                         ) : (
-                            <div className="space-y-0 divide-y divide-[#3A3A3C]">
+                            <div className="space-y-0 divide-y divide-[#262A36]">
                                 {reviews.map((review: any) => {
                                     const isExpanded = expandedReviews.has(review.id);
                                     const rating = review.author_details?.rating;
@@ -592,7 +593,7 @@ const TitleDetailPage = () => {
                                             <div className="flex items-start justify-between gap-4 mb-3">
                                                 <div>
                                                     <p className="text-white font-semibold">{review.author}</p>
-                                                    <p className="text-[#636366] text-xs">{formatDate(review.created_at)}</p>
+                                                    <p className="text-[#64748B] text-xs">{formatDate(review.created_at)}</p>
                                                 </div>
                                                 {rating != null && (
                                                     <div className="flex items-center gap-1 shrink-0">
@@ -601,9 +602,16 @@ const TitleDetailPage = () => {
                                                     </div>
                                                 )}
                                             </div>
-                                            <p className={`text-[#AEAEB2] text-sm leading-relaxed ${isExpanded ? "" : "line-clamp-4"}`}>{review.content}</p>
+                                            <p className={`text-[#94A3B8] text-sm leading-relaxed ${isExpanded ? "" : "line-clamp-4"}`}>
+                                                {String(review.content ?? "")
+                                                    .replace(/\*\*(.*?)\*\*/g, "$1")
+                                                    .replace(/__(.*?)__/g, "$1")
+                                                    .replace(/_(.*?)_/g, "$1")
+                                                    .replace(/^#+\s*/gm, "")
+                                                    .replace(/_{3,}/g, "")}
+                                            </p>
                                             {review.content.length > 300 && (
-                                                <button onClick={() => setExpandedReviews((prev) => { const next = new Set(prev); if (next.has(review.id)) next.delete(review.id); else next.add(review.id); return next; })} className="text-[#E50914] text-xs mt-1 hover:underline">
+                                                <button onClick={() => setExpandedReviews((prev) => { const next = new Set(prev); if (next.has(review.id)) next.delete(review.id); else next.add(review.id); return next; })} className="text-[#F59E0B] text-xs mt-1 hover:underline">
                                                     {isExpanded ? "Show less" : "Show more"}
                                                 </button>
                                             )}

@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,9 +14,10 @@ interface ContentRowProps {
   label: string;
   fetchFn: FetchFn;
   mediaType: "movie" | "tv";
+  seeAllHref?: string;
 }
 
-const ContentRow = ({ label, fetchFn, mediaType }: ContentRowProps) => {
+const ContentRow = ({ label, fetchFn, mediaType, seeAllHref }: ContentRowProps) => {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const { data, isLoading, isError } = useQuery({
@@ -31,18 +33,21 @@ const ContentRow = ({ label, fetchFn, mediaType }: ContentRowProps) => {
 
   return (
     <section className="relative group/row">
-      <div className="flex items-center justify-between mb-4 px-4 md:px-8">
-        <h2 className="text-lg md:text-xl font-bold text-white">{label}</h2>
-        <button className="text-sm text-[#AEAEB2] hover:text-white transition-colors">
+      <div className="flex items-center justify-between mb-5 px-4 md:px-10">
+        <h2 className="font-display text-xl md:text-2xl font-extrabold tracking-tight text-[#F8FAFC]">{label}</h2>
+        <Link
+          to={seeAllHref || (mediaType === "tv" ? "/browse?type=tv" : "/browse")}
+          className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8] hover:text-[#F59E0B] transition-colors"
+        >
           See All →
-        </button>
+        </Link>
       </div>
 
       <div className="relative">
         <Button
           variant="ghost"
           size="icon"
-          className="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-[#0D0D0D]/80 backdrop-blur-sm opacity-0 group-hover/row:opacity-100 transition-opacity hidden md:flex hover:bg-[#1C1C1E] text-white"
+          className="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-[#08090C]/80 backdrop-blur-sm opacity-0 group-hover/row:opacity-100 transition-opacity hidden md:flex hover:bg-[#111318] text-white"
           onClick={() => scroll("left")}
         >
           <ChevronLeft className="w-5 h-5" />
@@ -50,7 +55,7 @@ const ContentRow = ({ label, fetchFn, mediaType }: ContentRowProps) => {
         <Button
           variant="ghost"
           size="icon"
-          className="absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-[#0D0D0D]/80 backdrop-blur-sm opacity-0 group-hover/row:opacity-100 transition-opacity hidden md:flex hover:bg-[#1C1C1E] text-white"
+          className="absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-[#08090C]/80 backdrop-blur-sm opacity-0 group-hover/row:opacity-100 transition-opacity hidden md:flex hover:bg-[#111318] text-white"
           onClick={() => scroll("right")}
         >
           <ChevronRight className="w-5 h-5" />
@@ -58,19 +63,19 @@ const ContentRow = ({ label, fetchFn, mediaType }: ContentRowProps) => {
 
         <div
           ref={scrollRef}
-          className="flex gap-4 overflow-x-auto scrollbar-hide px-4 md:px-8 pb-2"
+          className="flex gap-4 overflow-x-auto scrollbar-hide px-4 md:px-10 pb-3"
         >
           {isLoading &&
             Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="flex-shrink-0 w-[160px] md:w-[180px] space-y-2">
-                <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#1C1C1E] animate-pulse" />
-                <Skeleton className="h-4 w-3/4 bg-[#1C1C1E] animate-pulse" />
-                <Skeleton className="h-3 w-1/2 bg-[#1C1C1E] animate-pulse" />
+                <Skeleton className="aspect-[2/3] w-full rounded-lg bg-[#111318] animate-pulse" />
+                <Skeleton className="h-4 w-3/4 bg-[#111318] animate-pulse" />
+                <Skeleton className="h-3 w-1/2 bg-[#111318] animate-pulse" />
               </div>
             ))}
 
           {isError && (
-            <div className="py-8 text-sm text-[#E50914] px-4">Failed to load content. Please check your connection.</div>
+            <div className="py-8 text-sm text-[#F59E0B] px-4">Failed to load content. Please check your connection.</div>
           )}
 
           {data && data.results.map((item: any, i: number) => {

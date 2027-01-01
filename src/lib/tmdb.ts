@@ -21,20 +21,12 @@ export const backdropUrl = (path: string | null, size = 'w1280') =>
 export const profileUrl = (path: string | null, size = 'w185') =>
     path ? `${IMG_BASE}/${size}${path}` : '/placeholder-person.svg';
 
-// Simple in-memory cache to avoid duplicate requests in same session
-const cache = new Map<string, unknown>();
-
 async function tmdbFetch<T>(
     endpoint: string,
     params: Record<string, string> = {}
 ): Promise<T> {
     const url = new URL(`${BASE_URL}${endpoint}`);
     Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-    const cacheKey = url.toString();
-
-    if (cache.has(cacheKey)) {
-        return cache.get(cacheKey) as T;
-    }
 
     const token = import.meta.env.VITE_TMDB_READ_TOKEN;
     if (!token) {
@@ -53,7 +45,6 @@ async function tmdbFetch<T>(
     }
 
     const data = await res.json();
-    cache.set(cacheKey, data);
     return data as T;
 }
 

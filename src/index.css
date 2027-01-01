@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,60 +6,60 @@
 
 @layer base {
   :root {
-    --background: 0 0% 5.1%;
-    --foreground: 0 0% 100%;
+    --background: 225 20% 4%;
+    --foreground: 210 40% 98%;
 
-    --card: 0 0% 11%;
-    --card-foreground: 0 0% 100%;
+    --card: 223 17% 8%;
+    --card-foreground: 210 40% 98%;
 
-    --popover: 0 0% 11%;
-    --popover-foreground: 0 0% 100%;
+    --popover: 223 17% 8%;
+    --popover-foreground: 210 40% 98%;
 
-    --primary: 357 91% 47%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 38 92% 50%;
+    --primary-foreground: 225 20% 4%;
 
-    --secondary: 0 0% 18%;
-    --secondary-foreground: 0 0% 100%;
+    --secondary: 224 18% 12%;
+    --secondary-foreground: 210 40% 98%;
 
-    --muted: 0 0% 18%;
-    --muted-foreground: 240 2% 68%;
+    --muted: 224 18% 12%;
+    --muted-foreground: 215 20% 65%;
 
-    --accent: 0 0% 18%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 224 18% 14%;
+    --accent-foreground: 210 40% 98%;
 
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 78% 58%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 0 0% 24%;
-    --input: 0 0% 24%;
-    --ring: 357 91% 47%;
+    --border: 224 16% 18%;
+    --input: 224 16% 18%;
+    --ring: 38 92% 50%;
 
-    --radius: 0.5rem;
+    --radius: 0.75rem;
 
-    /* StreamVault tokens */
-    --sv-bg-primary: 0 0% 5.1%;
-    --sv-bg-surface: 240 3% 11.4%;
-    --sv-bg-elevated: 240 3% 17.6%;
-    --sv-accent-red: 357 91% 47%;
-    --sv-accent-red-dk: 357 91% 37%;
-    --sv-text-primary: 0 0% 100%;
-    --sv-text-secondary: 240 2% 68%;
-    --sv-text-tertiary: 240 2% 39%;
-    --sv-gold: 45 93% 53%;
+    /* StreamVault Cinema Obsidian & Amber tokens */
+    --sv-bg-primary: 225 20% 4%;
+    --sv-bg-surface: 223 17% 8%;
+    --sv-bg-elevated: 224 18% 12%;
+    --sv-accent-amber: 38 92% 50%;
+    --sv-accent-amber-dk: 32 95% 44%;
+    --sv-text-primary: 210 40% 98%;
+    --sv-text-secondary: 215 20% 65%;
+    --sv-text-tertiary: 215 16% 47%;
+    --sv-gold: 43 96% 56%;
     --sv-teal: 195 100% 42%;
     --sv-green: 142 69% 49%;
     --sv-orange: 36 100% 52%;
     --sv-purple: 279 86% 65%;
-    --sv-border: 0 0% 24%;
+    --sv-border: 224 16% 18%;
 
-    --sidebar-background: 0 0% 5.1%;
-    --sidebar-foreground: 0 0% 100%;
-    --sidebar-primary: 357 91% 47%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 0 0% 18%;
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 0 0% 24%;
-    --sidebar-ring: 357 91% 47%;
+    --sidebar-background: 225 20% 4%;
+    --sidebar-foreground: 210 40% 98%;
+    --sidebar-primary: 38 92% 50%;
+    --sidebar-primary-foreground: 225 20% 4%;
+    --sidebar-accent: 224 18% 12%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 224 16% 18%;
+    --sidebar-ring: 38 92% 50%;
   }
 }
 
@@ -70,13 +70,14 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   }
 
   h1, h2, h3, h4 {
-    font-family: 'Inter', system-ui, sans-serif;
-    font-weight: 900;
-    line-height: 1.2;
+    font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 }
 
@@ -94,7 +95,7 @@
   }
 }
 
-/* Bulletproof Fullscreen Layout Overrides */
+/* Fullscreen Layout Overrides */
 body.is-fullscreen #titlebar {
   display: none !important;
 }

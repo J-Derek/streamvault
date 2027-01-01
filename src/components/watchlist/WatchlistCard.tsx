@@ -30,20 +30,20 @@ const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => 
     if (!item) return null;
 
     return (
-        <div className={`flex gap-4 p-4 rounded-xl border transition-all ${checked ? "bg-[#1C1C1E] border-[#E50914]/40" : "bg-[#1C1C1E] border-[#3A3A3C] hover:border-[#636366]"
+        <div className={`flex gap-4 p-4 rounded-xl border transition-all ${checked ? "bg-[#111318] border-[#F59E0B]/40" : "bg-[#111318] border-[#262A36] hover:border-[#64748B]"
             }`}>
             {/* Checkbox on hover */}
             <div className="relative shrink-0">
                 <img
                     src={posterUrl(item.posterPath, "w92")}
                     alt={item.title}
-                    className="w-[60px] h-[90px] object-cover rounded-lg bg-[#2C2C2E]"
+                    className="w-[60px] h-[90px] object-cover rounded-lg bg-[#191C24]"
                 />
                 <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => onCheck?.(id)}
-                    className="absolute top-1 left-1 w-4 h-4 rounded accent-[#E50914] opacity-0 hover:opacity-100 focus:opacity-100 cursor-pointer"
+                    className="absolute top-1 left-1 w-4 h-4 rounded accent-[#F59E0B] opacity-0 hover:opacity-100 focus:opacity-100 cursor-pointer"
                     style={{ opacity: checked ? 1 : undefined }}
                     aria-label={`Select ${item.title}`}
                 />
@@ -53,11 +53,11 @@ const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => 
             <div className="flex-1 min-w-0 py-1">
                 <div className="flex items-start gap-2 flex-wrap">
                     <h3 className="text-white font-semibold text-[15px] truncate">{item.title}</h3>
-                    {item.year && <span className="text-[#AEAEB2] text-sm">({item.year})</span>}
+                    {item.year && <span className="text-[#94A3B8] text-sm">({item.year})</span>}
                 </div>
                 <div className="flex items-center gap-2 mt-1 flex-wrap">
                     {item.genres.slice(0, 2).map((g) => (
-                        <span key={g} className="text-[10px] px-2 py-0.5 rounded-full bg-[#2C2C2E] text-[#AEAEB2] border border-[#3A3A3C]">{g}</span>
+                        <span key={g} className="text-[10px] px-2 py-0.5 rounded-full bg-[#191C24] text-[#94A3B8] border border-[#262A36]">{g}</span>
                     ))}
                     {item.leavingSoon && (
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FF9F0A]/20 text-[#FF9F0A] border border-[#FF9F0A]/30 font-semibold">
@@ -73,22 +73,22 @@ const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => 
             {/* Actions */}
             <div className="flex items-center gap-2 shrink-0">
                 <Link to={`/watch/${item.id}`}>
-                    <Button size="sm" className="gap-1 bg-[#E50914] hover:bg-[#B00610] text-white h-8 text-xs">
+                    <Button size="sm" className="gap-1 bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] h-8 text-xs">
                         <Play className="w-3 h-3 fill-current" /> Play
                     </Button>
                 </Link>
 
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="gap-1 bg-[#2C2C2E] border-[#3A3A3C] text-white hover:bg-[#3A3A3C] h-8 text-xs">
+                        <Button variant="outline" size="sm" className="gap-1 bg-[#191C24] border-[#262A36] text-white hover:bg-[#262A36] h-8 text-xs">
                             Move to <ChevronDown className="w-3 h-3" />
                         </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white">
+                    <DropdownMenuContent className="bg-[#111318] border-[#262A36] text-white">
                         {(Object.entries(STATUS_LABELS) as [WatchStatus, string][])
                             .filter(([s]) => s !== item.status)
                             .map(([s, label]) => (
-                                <DropdownMenuItem key={s} onClick={() => updateStatus(id, s)} className="hover:bg-[#2C2C2E] cursor-pointer">
+                                <DropdownMenuItem key={s} onClick={() => updateStatus(id, s)} className="hover:bg-[#191C24] cursor-pointer">
                                     {label}
                                 </DropdownMenuItem>
                             ))}
@@ -97,20 +97,20 @@ const WatchlistCard = ({ id, checked = false, onCheck }: WatchlistCardProps) => 
 
                 <AlertDialog>
                     <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="text-[#636366] hover:text-[#E50914] h-8 w-8">
+                        <Button variant="ghost" size="icon" className="text-[#64748B] hover:text-[#F59E0B] h-8 w-8">
                             <X className="w-4 h-4" />
                         </Button>
                     </AlertDialogTrigger>
-                    <AlertDialogContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white">
+                    <AlertDialogContent className="bg-[#111318] border-[#262A36] text-white">
                         <AlertDialogHeader>
                             <AlertDialogTitle>Remove from watchlist?</AlertDialogTitle>
-                            <AlertDialogDescription className="text-[#AEAEB2]">
+                            <AlertDialogDescription className="text-[#94A3B8]">
                                 "{item.title}" will be removed from your list.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                            <AlertDialogCancel className="bg-[#2C2C2E] border-[#3A3A3C] text-white hover:bg-[#3A3A3C]">Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => removeItem(id)} className="bg-[#E50914] hover:bg-[#B00610] text-white">
+                            <AlertDialogCancel className="bg-[#191C24] border-[#262A36] text-white hover:bg-[#262A36]">Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => removeItem(id)} className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C]">
                                 Remove
                             </AlertDialogAction>
                         </AlertDialogFooter>

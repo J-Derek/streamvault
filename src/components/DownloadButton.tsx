@@ -66,7 +66,7 @@ const DownloadButton = ({ media, streamUrl, infoHash, isScraping, onDownloadRequ
                             <circle
                                 cx="28" cy="28" r="24"
                                 fill="none"
-                                stroke="#E50914"
+                                stroke="#F59E0B"
                                 strokeWidth="4"
                                 strokeDasharray={151}
                                 strokeDashoffset={151 - (151 * task.progress) / 100}
@@ -76,7 +76,7 @@ const DownloadButton = ({ media, streamUrl, infoHash, isScraping, onDownloadRequ
                         </svg>
                         <button
                             onClick={() => removeTask(taskKey)}
-                            className="absolute inset-0 flex items-center justify-center text-[#E50914] hover:text-white transition-colors"
+                            className="absolute inset-0 flex items-center justify-center text-[#F59E0B] hover:text-white transition-colors"
                             aria-label="Cancel download"
                         >
                             <div className="w-3 h-3 bg-current rounded-[2px] shadow-sm transform hover:scale-110 transition-transform" />
@@ -111,7 +111,7 @@ const DownloadButton = ({ media, streamUrl, infoHash, isScraping, onDownloadRequ
             <Button
                 variant={variant}
                 size={size}
-                className={`gap-2 rounded-full border-[#E50914]/40 bg-[#E50914]/10 text-[#E50914] ${className}`}
+                className={`gap-2 rounded-full border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B] ${className}`}
                 disabled
             >
                 <Clock className="w-4 h-4 animate-pulse" />
@@ -151,7 +151,7 @@ const DownloadButton = ({ media, streamUrl, infoHash, isScraping, onDownloadRequ
         <Button
             variant={variant}
             size={size}
-            className={`gap-2 rounded-full border-[#3A3A3C] bg-[#1C1C1E] text-white hover:bg-[#2C2C2E] font-bold ${className}`}
+            className={`gap-2 rounded-full border-[#262A36] bg-[#111318] text-white hover:bg-[#191C24] font-bold ${className}`}
             onClick={handleClick}
             disabled={!isReady && !onDownloadRequested}
             title={!isReady ? "No stream source available for download" : ""}

@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ChevronDown, X, ChevronLeft, Bookmark } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 import WatchlistCard from "@/components/watchlist/WatchlistCard";
 import { useWatchlist, type WatchStatus } from "@/store/watchlist";
 
@@ -53,8 +54,8 @@ const WatchlistPage = () => {
         return list;
     };
 
-    const bulkMoveSelected = () => {
-        checked.forEach(id => updateStatus(id, bulkTarget));
+    const bulkMoveSelected = (target: WatchStatus) => {
+        checked.forEach(id => updateStatus(id, target));
         setChecked(new Set());
     };
 
@@ -66,12 +67,12 @@ const WatchlistPage = () => {
     const navigate = useNavigate();
 
     return (
-        <div className="min-h-screen bg-[#0D0D0D]">
+        <div className="min-h-screen bg-[#08090C]">
             <Navbar />
             <div className="pt-24 pb-32 px-4 max-w-[900px] mx-auto">
                 <button
                     onClick={() => navigate(-1)}
-                    className="flex items-center gap-2 text-[#AEAEB2] hover:text-white mb-4 transition-colors group"
+                    className="flex items-center gap-2 text-[#94A3B8] hover:text-white mb-4 transition-colors group"
                 >
                     <ChevronLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
                     <span className="font-semibold text-sm">Back</span>
@@ -80,31 +81,31 @@ const WatchlistPage = () => {
                 {/* Header */}
                 <div className="mb-8">
                     <h1 className="text-white text-[28px] font-bold">My Watchlist</h1>
-                    <p className="text-[#AEAEB2] mt-1">{items.length} title{items.length !== 1 ? "s" : ""}</p>
+                    <p className="text-[#94A3B8] mt-1">{items.length} title{items.length !== 1 ? "s" : ""}</p>
                 </div>
 
                 {items.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-24 text-center animate-in fade-in max-w-md mx-auto">
-                        <div className="w-20 h-20 rounded-full bg-[#1C1C1E] flex items-center justify-center mb-6 border border-[#3A3A3C]/40 shadow-[0_8px_30px_rgb(0,0,0,0.4)]">
-                            <Bookmark className="w-10 h-10 text-[#636366]" />
+                        <div className="w-20 h-20 rounded-full bg-[#111318] flex items-center justify-center mb-6 border border-[#262A36]/40 shadow-[0_8px_30px_rgb(0,0,0,0.4)]">
+                            <Bookmark className="w-10 h-10 text-[#64748B]" />
                         </div>
                         <h2 className="text-xl font-bold mb-2 text-white">Your Watchlist is Empty</h2>
-                        <p className="text-[#AEAEB2] text-sm max-w-sm mb-8 leading-relaxed">
+                        <p className="text-[#94A3B8] text-sm max-w-sm mb-8 leading-relaxed">
                             Keep track of movies and TV shows you want to watch, are currently watching, or have already completed.
                         </p>
-                        <Button asChild className="bg-[#E50914] hover:bg-[#B00610] text-white px-8 h-11 rounded-md text-sm font-semibold transition-all shadow-[0_4px_14px_rgba(229,9,20,0.4)] hover:shadow-[0_6px_20px_rgba(229,9,20,0.6)]">
-                            <Link to="/browse">Discover Media</Link>
+                        <Button asChild className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] px-8 h-11 rounded-md text-sm font-semibold transition-colors">
+                            <Link to="/browse">Browse Catalog</Link>
                         </Button>
                     </div>
                 ) : (
                     <Tabs defaultValue="want">
                         {/* Tab bar */}
-                        <TabsList className="w-full justify-start bg-[#1C1C1E] border-b border-[#3A3A3C] rounded-none px-0 h-auto mb-0">
+                        <TabsList className="w-full justify-start bg-[#111318] border-b border-[#262A36] rounded-none px-0 h-auto mb-0">
                             {STATUS_TABS.map(({ value, label }) => (
                                 <TabsTrigger
                                     key={value}
                                     value={value}
-                                    className="px-4 py-3 rounded-none data-[state=active]:text-white data-[state=active]:border-b-2 data-[state=active]:border-[#E50914] data-[state=inactive]:text-[#AEAEB2] bg-transparent hover:text-white transition-colors text-sm"
+                                    className="px-4 py-3 rounded-none data-[state=active]:text-white data-[state=active]:border-b-2 data-[state=active]:border-[#F59E0B] data-[state=inactive]:text-[#94A3B8] bg-transparent hover:text-white transition-colors text-sm"
                                 >
                                     {label} ({items.filter(i => i.status === value).length})
                                 </TabsTrigger>
@@ -112,16 +113,16 @@ const WatchlistPage = () => {
                         </TabsList>
 
                         {/* Controls row */}
-                        <div className="flex items-center justify-between py-4 border-b border-[#3A3A3C]">
+                        <div className="flex items-center justify-between py-4 border-b border-[#262A36]">
                             <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
-                                <SelectTrigger className="w-[180px] bg-[#1C1C1E] border-[#3A3A3C] text-white h-9">
+                                <SelectTrigger className="w-[180px] bg-[#111318] border-[#262A36] text-white h-9">
                                     <SelectValue />
                                 </SelectTrigger>
-                                <SelectContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white">
-                                    <SelectItem value="date" className="hover:bg-[#2C2C2E] focus:bg-[#2C2C2E]">Date Added</SelectItem>
-                                    <SelectItem value="rating" className="hover:bg-[#2C2C2E] focus:bg-[#2C2C2E]">Rating</SelectItem>
-                                    <SelectItem value="alpha" className="hover:bg-[#2C2C2E] focus:bg-[#2C2C2E]">A–Z</SelectItem>
-                                    <SelectItem value="leaving" className="hover:bg-[#2C2C2E] focus:bg-[#2C2C2E]">Leaving Soonest</SelectItem>
+                                <SelectContent className="bg-[#111318] border-[#262A36] text-white">
+                                    <SelectItem value="date" className="hover:bg-[#191C24] focus:bg-[#191C24]">Date Added</SelectItem>
+                                    <SelectItem value="rating" className="hover:bg-[#191C24] focus:bg-[#191C24]">Rating</SelectItem>
+                                    <SelectItem value="alpha" className="hover:bg-[#191C24] focus:bg-[#191C24]">A–Z</SelectItem>
+                                    <SelectItem value="leaving" className="hover:bg-[#191C24] focus:bg-[#191C24]">Leaving Soonest</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -135,10 +136,10 @@ const WatchlistPage = () => {
                                     {list.length === 0 ? (
                                         <div className="flex flex-col items-center justify-center py-20 text-center gap-2">
                                             <p className="text-white text-lg font-medium">{empty.text}</p>
-                                            {empty.sub && <p className="text-[#AEAEB2] text-sm max-w-xs leading-relaxed">{empty.sub}</p>}
+                                            {empty.sub && <p className="text-[#94A3B8] text-sm max-w-xs leading-relaxed">{empty.sub}</p>}
                                             {value === "want" && (
                                                 <Link to="/browse">
-                                                    <Button className="bg-[#E50914] hover:bg-[#B00610] text-white mt-4 h-9 px-6 font-semibold">Browse Titles</Button>
+                                                    <Button className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] mt-4 h-9 px-6 font-semibold">Browse Titles</Button>
                                                 </Link>
                                             )}
                                         </div>
@@ -161,29 +162,30 @@ const WatchlistPage = () => {
 
             {/* Bulk action bar */}
             {checked.size > 0 && (
-                <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#1C1C1E] border-t border-[#3A3A3C] px-4 py-3 flex items-center justify-between">
+                <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#111318] border-t border-[#262A36] px-4 py-3 flex items-center justify-between">
                     <span className="text-white font-medium">{checked.size} selected</span>
                     <div className="flex items-center gap-3">
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="outline" className="gap-1 bg-[#2C2C2E] border-[#3A3A3C] text-white hover:bg-[#3A3A3C] text-sm">
+                                <Button variant="outline" className="gap-1 bg-[#191C24] border-[#262A36] text-white hover:bg-[#262A36] text-sm">
                                     Move to <ChevronDown className="w-3 h-3" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white">
+                            <DropdownMenuContent className="bg-[#111318] border-[#262A36] text-white">
                                 {STATUS_TABS.map(({ value, label }) => (
-                                    <DropdownMenuItem key={value} onClick={() => { setBulkTarget(value); bulkMoveSelected(); }} className="hover:bg-[#2C2C2E] cursor-pointer">
+                                    <DropdownMenuItem key={value} onClick={() => bulkMoveSelected(value)} className="hover:bg-[#191C24] cursor-pointer">
                                         {label}
                                     </DropdownMenuItem>
                                 ))}
                             </DropdownMenuContent>
                         </DropdownMenu>
-                        <Button onClick={bulkRemoveSelected} className="gap-1 bg-[#E50914] hover:bg-[#B00610] text-white text-sm">
+                        <Button onClick={bulkRemoveSelected} className="gap-1 bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] text-sm">
                             <X className="w-3 h-3" /> Remove
                         </Button>
                     </div>
                 </div>
             )}
+            <Footer />
         </div>
     );
 };

@@ -166,14 +166,14 @@ const SearchPage = () => {
     const query = inputValue.trim();
 
     return (
-        <div className="min-h-screen bg-[#0D0D0D]">
+        <div className="min-h-screen bg-[#08090C]">
             <Navbar />
 
             <div className="pt-24 pb-20 px-4">
                 <div className="max-w-[900px] mx-auto">
                     <button
                         onClick={() => navigate(-1)}
-                        className="flex items-center gap-2 text-[#AEAEB2] hover:text-white mb-4 transition-colors group"
+                        className="flex items-center gap-2 text-[#94A3B8] hover:text-white mb-4 transition-colors group"
                     >
                         <ChevronLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
                         <span className="font-semibold text-sm">Back</span>
@@ -184,19 +184,19 @@ const SearchPage = () => {
 
                     {/* Search input */}
                     <div className="relative mb-6">
-                        <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#636366] pointer-events-none" />
+                        <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#64748B] pointer-events-none" />
                         <input
                             ref={inputRef}
                             type="text"
                             value={inputValue}
                             onChange={(e) => handleInput(e.target.value)}
                             placeholder="Search movies, TV shows, people…"
-                            className="w-full h-14 bg-[#1C1C1E] text-white placeholder-[#636366] border border-[#3A3A3C] rounded-xl pl-12 pr-12 text-base outline-none focus:border-[#E50914] transition-colors"
+                            className="w-full h-14 bg-[#111318] text-white placeholder-[#64748B] border border-[#262A36] rounded-xl pl-12 pr-12 text-base outline-none focus:border-[#F59E0B] transition-colors"
                         />
                         {inputValue && (
                             <button
                                 onClick={handleClear}
-                                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#636366] hover:text-white transition-colors"
+                                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-white transition-colors"
                                 aria-label="Clear search"
                             >
                                 <X className="w-5 h-5" />
@@ -206,7 +206,7 @@ const SearchPage = () => {
 
                     {/* Filter tabs — only when there are results */}
                     {query && !loading && results.length > 0 && (
-                        <div className="flex gap-2 mb-6 border-b border-[#3A3A3C] pb-2">
+                        <div className="flex gap-2 mb-6 border-b border-[#262A36] pb-2">
                             {(["all", "movie", "tv", "person"] as Tab[]).map((tab) => {
                                 const count =
                                     tab === "all" ? results.length :
@@ -217,8 +217,8 @@ const SearchPage = () => {
                                         key={tab}
                                         onClick={() => setActiveTab(tab)}
                                         className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${activeTab === tab
-                                            ? "bg-[#E50914] text-white"
-                                            : "text-[#AEAEB2] hover:text-white hover:bg-[#2C2C2E]"
+                                            ? "bg-[#F59E0B] text-[#08090C]"
+                                            : "text-[#94A3B8] hover:text-white hover:bg-[#191C24]"
                                             }`}
                                     >
                                         {tab === "all" ? "All" : tab === "movie" ? "Movies" : tab === "tv" ? "TV Shows" : "People"}
@@ -243,14 +243,14 @@ const SearchPage = () => {
                             {trendingPills.length > 0 && (
                                 <div>
                                     <h2 className="text-white font-semibold text-base mb-3 flex items-center gap-2">
-                                        <span className="text-[#E50914]">🔥</span> Trending Searches
+                                        Trending Searches
                                     </h2>
                                     <div className="flex flex-wrap gap-2">
                                         {trendingPills.map((title) => (
                                             <button
                                                 key={title}
                                                 onClick={() => handlePillClick(title)}
-                                                className="px-4 py-2 rounded-full bg-[#1C1C1E] border border-[#3A3A3C] text-sm text-[#AEAEB2] hover:text-white hover:border-[#636366] transition-all"
+                                                className="px-4 py-2 rounded-full bg-[#111318] border border-[#262A36] text-sm text-[#94A3B8] hover:text-white hover:border-[#64748B] transition-all"
                                             >
                                                 {title}
                                             </button>
@@ -264,24 +264,24 @@ const SearchPage = () => {
                                 <div>
                                     <div className="flex items-center justify-between mb-3">
                                         <h2 className="text-white font-semibold text-base flex items-center gap-2">
-                                            <Clock className="w-4 h-4 text-[#636366]" /> Recent Searches
+                                            <Clock className="w-4 h-4 text-[#64748B]" /> Recent Searches
                                         </h2>
-                                        <button onClick={clearAllRecent} className="text-xs text-[#AEAEB2] hover:text-[#E50914] transition-colors">
+                                        <button onClick={clearAllRecent} className="text-xs text-[#94A3B8] hover:text-[#F59E0B] transition-colors">
                                             Clear all
                                         </button>
                                     </div>
                                     <div className="flex flex-wrap gap-2">
                                         {recent.map((q) => (
-                                            <div key={q} className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#1C1C1E] border border-[#3A3A3C] group">
+                                            <div key={q} className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#111318] border border-[#262A36] group">
                                                 <button
                                                     onClick={() => handlePillClick(q)}
-                                                    className="text-sm text-[#AEAEB2] hover:text-white transition-colors"
+                                                    className="text-sm text-[#94A3B8] hover:text-white transition-colors"
                                                 >
                                                     {q}
                                                 </button>
                                                 <button
                                                     onClick={() => removeRecentItem(q)}
-                                                    className="text-[#636366] hover:text-white transition-colors ml-1"
+                                                    className="text-[#64748B] hover:text-white transition-colors ml-1"
                                                     aria-label={`Remove ${q}`}
                                                 >
                                                     <X className="w-3 h-3" />
@@ -298,7 +298,7 @@ const SearchPage = () => {
                     {query && !loading && results.length === 0 && (
                         <div className="text-center py-20">
                             <p className="text-white text-xl font-semibold mb-2">No results for "{query}"</p>
-                            <p className="text-[#AEAEB2] text-sm">Try searching for a genre, actor, or different title.</p>
+                            <p className="text-[#94A3B8] text-sm">Try searching for a genre, actor, or different title.</p>
                         </div>
                     )}
 
@@ -309,7 +309,7 @@ const SearchPage = () => {
                             {filteredTitles.length > 0 && (
                                 <div>
                                     {activeTab === "all" && (
-                                        <h2 className="text-white font-bold text-lg mb-4 border-b border-[#3A3A3C] pb-2">Titles</h2>
+                                        <h2 className="text-white font-bold text-lg mb-4 border-b border-[#262A36] pb-2">Titles</h2>
                                     )}
                                     <div className="space-y-2">
                                         {filteredTitles.map((item) => {
@@ -321,24 +321,24 @@ const SearchPage = () => {
                                                 <Link
                                                     to={`/title/${item.id}?type=${item.media_type}`}
                                                     key={`${item.media_type}-${item.id}`}
-                                                    className="flex gap-4 p-4 rounded-xl bg-[#1C1C1E] border border-[#3A3A3C] hover:border-[#636366] transition-all group"
+                                                    className="flex gap-4 p-4 rounded-xl bg-[#111318] border border-[#262A36] hover:border-[#64748B] transition-all group"
                                                 >
                                                     <img
                                                         src={posterUrl(item.poster_path ?? null, "w92")}
                                                         alt={title}
-                                                        className="w-[60px] h-[90px] object-cover rounded-lg bg-[#2C2C2E] shrink-0"
+                                                        className="w-[60px] h-[90px] object-cover rounded-lg bg-[#191C24] shrink-0"
                                                         loading="lazy"
                                                     />
                                                     <div className="flex-1 min-w-0">
                                                         <div className="flex items-start gap-2 flex-wrap">
-                                                            <h3 className="text-white font-semibold text-base group-hover:text-[#E50914] transition-colors truncate">
+                                                            <h3 className="text-white font-semibold text-base group-hover:text-[#F59E0B] transition-colors truncate">
                                                                 {title}
                                                             </h3>
-                                                            <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#2C2C2E] text-[#AEAEB2] border border-[#3A3A3C]">
+                                                            <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#191C24] text-[#94A3B8] border border-[#262A36]">
                                                                 {typeLabel}
                                                             </span>
                                                         </div>
-                                                        <div className="flex items-center gap-2 mt-1 text-xs text-[#AEAEB2]">
+                                                        <div className="flex items-center gap-2 mt-1 text-xs text-[#94A3B8]">
                                                             {year && <span>{year}</span>}
                                                             {rating > 0 && (
                                                                 <>
@@ -351,7 +351,7 @@ const SearchPage = () => {
                                                             )}
                                                         </div>
                                                         {item.overview && (
-                                                            <p className="text-[#AEAEB2] text-sm mt-1.5 line-clamp-1">{item.overview}</p>
+                                                            <p className="text-[#94A3B8] text-sm mt-1.5 line-clamp-1">{item.overview}</p>
                                                         )}
                                                     </div>
                                                 </Link>
@@ -364,19 +364,19 @@ const SearchPage = () => {
                             {/* People results */}
                             {filteredPeople.length > 0 && (
                                 <div>
-                                    <h2 className="text-white font-bold text-lg mb-4 border-b border-[#3A3A3C] pb-2">People</h2>
+                                    <h2 className="text-white font-bold text-lg mb-4 border-b border-[#262A36] pb-2">People</h2>
                                     <div className="flex gap-4 overflow-x-auto scrollbar-hide pb-2">
                                         {filteredPeople.map((person) => (
                                             <div key={person.id} className="flex-shrink-0 w-[100px] text-center">
                                                 <img
                                                     src={profileUrl(person.profile_path ?? null, "w185")}
                                                     alt={person.name}
-                                                    className="w-20 h-20 rounded-full object-cover mx-auto bg-[#1C1C1E] border-2 border-[#3A3A3C]"
+                                                    className="w-20 h-20 rounded-full object-cover mx-auto bg-[#111318] border-2 border-[#262A36]"
                                                     loading="lazy"
                                                 />
                                                 <p className="text-white text-xs font-semibold mt-2 truncate">{person.name}</p>
                                                 {person.known_for_department && (
-                                                    <p className="text-[#636366] text-[10px] mt-0.5">{person.known_for_department}</p>
+                                                    <p className="text-[#64748B] text-[10px] mt-0.5">{person.known_for_department}</p>
                                                 )}
                                             </div>
                                         ))}
