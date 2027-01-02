@@ -3,21 +3,31 @@ import { Play, Plus, Check, Info, Star, ChevronLeft, ChevronRight } from "lucide
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { getTrendingMovies, backdropUrl, getGenres } from "@/lib/tmdb";
+import { getTrendingMovies, getPopularTVShows, backdropUrl, getGenres } from "@/lib/tmdb";
 import { normalizeMedia } from "@/lib/tmdb-types";
 import { useWatchlist } from "@/store/watchlist";
 import { useToast } from "@/hooks/use-toast";
 
-const HeroSection = () => {
+interface HeroSectionProps {
+  mediaFilter?: "all" | "movie" | "tv";
+}
+
+const HeroSection = ({ mediaFilter = "all" }: HeroSectionProps) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [genreMap, setGenreMap] = useState<Record<number, string>>({});
   const { addItem, removeItem, isInWatchlist } = useWatchlist();
   const { toast } = useToast();
+  const touchStartX = useRef<number | null>(null);
+  const activeMediaType: "movie" | "tv" = mediaFilter === "tv" ? "tv" : "movie";
 
   const { data: genreData } = useQuery({
-    queryKey: ['genres', 'movie'],
-    queryFn: () => getGenres('movie'),
+    queryKey: ['genres', activeMediaType],
+    queryFn: () => getGenres(activeMediaType),
   });
+
+  useEffect(() => {
+    setCurrentIndex(0);
+  }, [activeMediaType]);
 
   useEffect(() => {
     if (genreData?.genres) {
@@ -28,11 +38,17 @@ const HeroSection = () => {
   }, [genreData]);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['heroTrending'],
-    queryFn: getTrendingMovies,
+    queryKey: ['heroTrending', activeMediaType],
+    queryFn: () => (activeMediaType === "tv" ? getPopularTVShows() : getTrendingMovies()),
   });
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pauseAutoAdvance = () => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  };
   useEffect(() => {
     if (data && data.results.length > 0) {
       const maxLen = Math.min(data.results.length, 5);
@@ -40,29 +56,52 @@ const HeroSection = () => {
         setCurrentIndex((prev) => (prev + 1) % maxLen);
       }, 7000);
     }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [data]);
+    return pauseAutoAdvance;
+  }, [data, activeMediaType]);
 
   if (isLoading || isError || !data || data.results.length === 0) {
-    return <section className="relative w-full h-[80vh] md:h-[86vh] bg-[#08090C] animate-pulse" />;
+    return <section className="relative w-full h-[70vh] sm:h-[74vh] md:h-[84vh] bg-[#08090C] animate-pulse" />;
   }
 
   const topResults = data.results.slice(0, 5);
-  const currentItem = topResults[currentIndex];
-  const media = normalizeMedia(currentItem, 'movie');
+  const safeIndex = currentIndex % topResults.length;
+  const currentItem = topResults[safeIndex];
+  const media = normalizeMedia(currentItem, activeMediaType);
   const saved = isInWatchlist(media.id);
 
-  const nextHero = () => setCurrentIndex((prev) => (prev + 1) % topResults.length);
-  const prevHero = () => setCurrentIndex((prev) => (prev === 0 ? topResults.length - 1 : prev - 1));
+  const nextHero = () => {
+    pauseAutoAdvance();
+    setCurrentIndex((prev) => (prev + 1) % topResults.length);
+  };
+  const prevHero = () => {
+    pauseAutoAdvance();
+    setCurrentIndex((prev) => (prev === 0 ? topResults.length - 1 : prev - 1));
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(dx) >= 45) {
+      if (dx < 0) nextHero();
+      else prevHero();
+    }
+  };
 
   return (
-    <section className="relative w-full h-[80vh] md:h-[86vh] overflow-hidden group bg-[#08090C]">
+    <section
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="relative w-full h-[70vh] sm:h-[74vh] md:h-[84vh] overflow-hidden group bg-[#08090C]"
+    >
       <img
         key={media.id}
-        src={backdropUrl(media.backdropPath, 'original')}
+        src={backdropUrl(media.backdropPath, typeof window !== 'undefined' && window.innerWidth < 768 ? 'w780' : 'w1280')}
         alt={media.title}
+        decoding="async"
         className="absolute inset-0 w-full h-full object-cover animate-fade-in scale-[1.01]"
       />
 
@@ -105,18 +144,18 @@ const HeroSection = () => {
           {/* Frosted Metadata Pills */}
           <div className="flex items-center gap-2 flex-wrap">
             {media.year && (
-              <span className="px-2.5 py-1 rounded-full bg-white/[0.08] backdrop-blur-md border border-white/[0.08] font-mono text-xs text-[#F8FAFC]">
+              <span className="px-2.5 py-1 rounded-full bg-[#08090C]/75 md:bg-white/[0.08] md:backdrop-blur-md border border-white/[0.1] font-mono text-xs text-[#F8FAFC]">
                 {media.year}
               </span>
             )}
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F59E0B]/15 backdrop-blur-md border border-[#F59E0B]/30 font-mono text-xs font-medium text-[#FBBF24]">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F59E0B]/20 md:bg-[#F59E0B]/15 md:backdrop-blur-md border border-[#F59E0B]/30 font-mono text-xs font-medium text-[#FBBF24]">
               <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
               {media.rating ? media.rating.toFixed(1) : "NR"}
             </span>
             {(currentItem as any).genre_ids?.slice(0, 3).map((id: number) => {
               if (!genreMap[id]) return null;
               return (
-                <span key={id} className="px-2.5 py-1 rounded-full bg-white/[0.06] backdrop-blur-md border border-white/[0.08] text-xs text-[#CBD5E1]">
+                <span key={id} className="px-2.5 py-1 rounded-full bg-[#08090C]/75 md:bg-white/[0.06] md:backdrop-blur-md border border-white/[0.1] text-xs text-[#CBD5E1]">
                   {genreMap[id]}
                 </span>
               );
@@ -162,10 +201,10 @@ const HeroSection = () => {
                   toast({ title: "Added to watchlist", description: media.title });
                 }
               }}
-              className={`gap-2 rounded-full backdrop-blur-md min-h-[46px] px-6 transition-all ${
+              className={`gap-2 rounded-full md:backdrop-blur-md min-h-[46px] px-6 transition-all ${
                 saved
-                  ? "bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#FBBF24] hover:bg-[#F59E0B]/20"
-                  : "bg-white/[0.08] border-white/[0.14] text-[#F8FAFC] hover:bg-white/[0.14]"
+                  ? "bg-[#F59E0B]/20 border-[#F59E0B]/40 text-[#FBBF24] hover:bg-[#F59E0B]/25"
+                  : "bg-[#08090C]/75 md:bg-white/[0.08] border-white/[0.18] text-[#F8FAFC] hover:bg-white/[0.14]"
               }`}
             >
               {saved ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}

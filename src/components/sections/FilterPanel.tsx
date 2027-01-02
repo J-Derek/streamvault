@@ -4,40 +4,36 @@ import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { Checkbox } from "@/components/ui/checkbox";
 import { getGenres } from "@/lib/tmdb";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
 const DURATION_OPTIONS = [
-    { value: "under90", label: "Under 90 min" },
-    { value: "90to150", label: "90 – 150 min" },
-    { value: "over150", label: "Over 150 min" },
+    { value: "under90", label: "< 90m" },
+    { value: "90to150", label: "90–150m" },
+    { value: "over150", label: "150m+" },
 ];
 
-const TYPE_OPTIONS = [
-    { value: "", label: "All" },
+const TYPE_OPTIONS: { value: "movie" | "tv"; label: string }[] = [
     { value: "movie", label: "Movies" },
     { value: "tv", label: "TV Shows" },
 ];
 
-const STATUS_OPTIONS = [
-    { value: "completed", label: "Completed" },
-    { value: "ongoing", label: "Ongoing" },
-    { value: "leaving", label: "Leaving Soon" },
-];
+interface FilterPanelProps {
+    onClose?: () => void;
+}
 
-const FilterPanel = () => {
+const FilterPanel = ({ onClose }: FilterPanelProps) => {
     const [params, setParams] = useSearchParams();
     const [showAllGenres, setShowAllGenres] = useState(false);
 
+    const mediaType: "movie" | "tv" = params.get("type") === "tv" ? "tv" : "movie";
+
     const { data: genreData } = useQuery({
-        queryKey: ["genres", "movie"],
-        queryFn: () => getGenres("movie"),
+        queryKey: ["genres", mediaType],
+        queryFn: () => getGenres(mediaType),
     });
 
-    // Helpers to read/write params
-    const getType = () => params.get("type") ?? "";
     const getGenres_ = () =>
         params
             .get("genres")
@@ -48,19 +44,22 @@ const FilterPanel = () => {
     const getDuration = () => params.get("duration") ?? "";
     const getYearFrom = () => Number(params.get("yearFrom") ?? 1970);
     const getYearTo = () => Number(params.get("yearTo") ?? CURRENT_YEAR);
-    const getStatuses = () =>
-        params
-            .get("status")
-            ?.split(",")
-            .filter(Boolean) ?? [];
 
     const setParam = (key: string, value: string) => {
         const next = new URLSearchParams(params);
-        if (value) {
-            next.set(key, value);
-        } else {
-            next.delete(key);
-        }
+        if (value) next.set(key, value);
+        else next.delete(key);
+        next.delete("page");
+        setParams(next);
+    };
+
+    const setMediaType = (nextType: "movie" | "tv") => {
+        if (nextType === mediaType) return;
+        const next = new URLSearchParams(params);
+        next.set("type", nextType);
+        // Clear movie/TV incompatible genres and duration
+        next.delete("genres");
+        if (nextType === "tv") next.delete("duration");
         next.delete("page");
         setParams(next);
     };
@@ -73,95 +72,112 @@ const FilterPanel = () => {
         setParam("genres", next.join(","));
     };
 
-    const toggleStatus = (value: string) => {
-        const current = getStatuses();
-        const next = current.includes(value)
-            ? current.filter((s) => s !== value)
-            : [...current, value];
-        setParam("status", next.join(","));
+    const clearAll = () => {
+        const next = new URLSearchParams();
+        next.set("type", mediaType);
+        setParams(next);
     };
 
-    const clearAll = () => setParams(new URLSearchParams());
+    const hasActiveFilters =
+        getGenres_().length > 0 ||
+        getRating() > 0 ||
+        (mediaType === "movie" && !!getDuration()) ||
+        getYearFrom() > 1970 ||
+        getYearTo() < CURRENT_YEAR;
 
-    const hasFilters =
-        getType() || getGenres_().length > 0 || getRating() > 0 ||
-        getDuration() || getYearFrom() > 1970 || getYearTo() < CURRENT_YEAR ||
-        getStatuses().length > 0;
+    const allGenres = genreData?.genres ?? [];
+    const selectedIds = getGenres_();
+    const visibleGenres = showAllGenres
+        ? allGenres
+        : allGenres.filter((g, idx) => idx < 8 || selectedIds.includes(g.id));
 
     return (
         <aside className="w-full flex flex-col gap-6 text-white">
-            {/* Content Type */}
+            {/* Content Type — 2-segment toggle synced strictly with Browse */}
             <div>
-                <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B] mb-3">Content Type</h3>
-                <div className="flex flex-col gap-2">
-                    {TYPE_OPTIONS.map((opt) => (
-                        <button
-                            key={opt.value}
-                            onClick={() => setParam("type", opt.value)}
-                            className={`text-left px-3 py-2 rounded-md text-sm font-medium transition-all ${getType() === opt.value
-                                    ? "bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40"
-                                    : "text-[#94A3B8] hover:text-white hover:bg-[#191C24]"
+                <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#64748B] mb-2.5">
+                    Content Type
+                </h3>
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#08090C] border border-white/[0.08]">
+                    {TYPE_OPTIONS.map((opt) => {
+                        const active = mediaType === opt.value;
+                        return (
+                            <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() => setMediaType(opt.value)}
+                                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors focus:outline-none ${
+                                    active
+                                        ? "bg-[#F59E0B] text-[#08090C]"
+                                        : "text-[#94A3B8] hover:text-white"
                                 }`}
-                        >
-                            {opt.label}
-                        </button>
-                    ))}
+                            >
+                                {opt.label}
+                            </button>
+                        );
+                    })}
                 </div>
             </div>
 
-            {/* Genres */}
+            {/* Dynamic Genres for Movie vs TV */}
             <div>
-                <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B] mb-3">Genre</h3>
+                <div className="flex items-center justify-between mb-2.5">
+                    <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#64748B]">
+                        {mediaType === "tv" ? "TV Genres" : "Movie Genres"}
+                    </h3>
+                    {selectedIds.length > 0 && (
+                        <button
+                            type="button"
+                            onClick={() => setParam("genres", "")}
+                            className="text-[11px] font-semibold text-[#F59E0B] hover:underline focus:outline-none"
+                        >
+                            Clear ({selectedIds.length})
+                        </button>
+                    )}
+                </div>
                 <div className="flex flex-wrap gap-2">
-                    {(() => {
-                        const allGenres = genreData?.genres ?? [];
-                        const selectedIds = getGenres_();
-                        const visibleGenres = showAllGenres
-                            ? allGenres
-                            : allGenres.filter((g, idx) => idx < 6 || selectedIds.includes(g.id));
+                    {visibleGenres.map((genre) => {
+                        const selected = selectedIds.includes(genre.id);
                         return (
-                            <>
-                                {visibleGenres.map((genre) => {
-                                    const selected = selectedIds.includes(genre.id);
-                                    return (
-                                        <button
-                                            key={genre.id}
-                                            onClick={() => toggleGenre(genre.id)}
-                                            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors border min-h-[32px] ${selected
-                                                    ? "bg-[#F59E0B] text-[#08090C] border-[#F59E0B]"
-                                                    : "bg-[#111318] text-[#94A3B8] border-[#262A36] hover:border-[#64748B] hover:text-white"
-                                                }`}
-                                        >
-                                            {genre.name}
-                                        </button>
-                                    );
-                                })}
-                                {allGenres.length > 6 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowAllGenres((prev) => !prev)}
-                                        className="px-3 py-1.5 rounded-full text-xs font-semibold text-[#F59E0B] hover:text-white transition-colors min-h-[32px]"
-                                    >
-                                        {showAllGenres ? "Show less" : `Show all (${allGenres.length})`}
-                                    </button>
-                                )}
-                            </>
+                            <button
+                                key={genre.id}
+                                type="button"
+                                onClick={() => toggleGenre(genre.id)}
+                                className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors border min-h-[34px] focus:outline-none ${
+                                    selected
+                                        ? "bg-[#F59E0B] text-[#08090C] border-[#F59E0B] font-semibold"
+                                        : "bg-[#111318] text-[#CBD5E1] border-white/[0.08] hover:border-white/25 hover:text-white"
+                                }`}
+                            >
+                                {genre.name}
+                            </button>
                         );
-                    })()}
+                    })}
+                    {allGenres.length > 8 && (
+                        <button
+                            type="button"
+                            onClick={() => setShowAllGenres((prev) => !prev)}
+                            className="px-3 py-1.5 rounded-full text-xs font-semibold text-[#F59E0B] hover:text-white transition-colors min-h-[34px] focus:outline-none"
+                        >
+                            {showAllGenres ? "Show less" : `Show all (${allGenres.length})`}
+                        </button>
+                    )}
                 </div>
             </div>
 
             {/* Rating */}
             <div>
                 <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B]">Rating</h3>
-                    <span className="text-sm font-medium text-[#F5C518]">
-                        ★ {getRating().toFixed(1)} and above
+                    <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#64748B]">
+                        Minimum Rating
+                    </h3>
+                    <span className="font-mono text-xs font-semibold text-[#FBBF24]">
+                        {getRating() > 0 ? `${getRating().toFixed(1)}+` : "Any"}
                     </span>
                 </div>
                 <Slider
                     min={0}
-                    max={10}
+                    max={9}
                     step={0.5}
                     value={[getRating()]}
                     onValueChange={([val]) => setParam("rating", val > 0 ? String(val) : "")}
@@ -169,51 +185,42 @@ const FilterPanel = () => {
                 />
             </div>
 
-            {/* Duration */}
-            <div>
-                <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B] mb-3">Duration</h3>
-                <div className="flex flex-col gap-2">
-                    {DURATION_OPTIONS.map((opt) => (
-                        <button
-                            key={opt.value}
-                            onClick={() => setParam("duration", getDuration() === opt.value ? "" : opt.value)}
-                            className={`text-left px-3 py-2 rounded-md text-sm font-medium transition-all ${getDuration() === opt.value
-                                    ? "bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40"
-                                    : "text-[#94A3B8] hover:text-white hover:bg-[#191C24]"
-                                }`}
-                        >
-                            {opt.label}
-                        </button>
-                    ))}
+            {/* Duration (Movies only — TMDB TV discover ignores runtime) */}
+            {mediaType === "movie" && (
+                <div>
+                    <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#64748B] mb-2.5">
+                        Runtime
+                    </h3>
+                    <div className="grid grid-cols-3 gap-2">
+                        {DURATION_OPTIONS.map((opt) => {
+                            const active = getDuration() === opt.value;
+                            return (
+                                <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => setParam("duration", active ? "" : opt.value)}
+                                    className={`min-h-[38px] rounded-xl text-xs font-semibold border transition-colors focus:outline-none ${
+                                        active
+                                            ? "bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]"
+                                            : "bg-[#111318] text-[#94A3B8] border-white/[0.08] hover:text-white"
+                                    }`}
+                                >
+                                    {opt.label}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
-            </div>
-
-            {/* Status */}
-            <div>
-                <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B] mb-3">Status</h3>
-                <div className="flex flex-col gap-2">
-                    {STATUS_OPTIONS.map((opt) => (
-                        <label key={opt.value} className="flex items-center gap-2.5 cursor-pointer group">
-                            <Checkbox
-                                id={`status-${opt.value}`}
-                                checked={getStatuses().includes(opt.value)}
-                                onCheckedChange={() => toggleStatus(opt.value)}
-                                className="border-[#262A36] data-[state=checked]:bg-[#F59E0B] data-[state=checked]:border-[#F59E0B]"
-                            />
-                            <span className="text-sm text-[#94A3B8] group-hover:text-white transition-colors">
-                                {opt.label}
-                            </span>
-                        </label>
-                    ))}
-                </div>
-            </div>
+            )}
 
             {/* Year Range */}
             <div>
                 <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-[#64748B]">Year Range</h3>
-                    <span className="text-sm text-[#94A3B8]">
-                        {getYearFrom()} — {getYearTo()}
+                    <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#64748B]">
+                        Release Year
+                    </h3>
+                    <span className="font-mono text-xs text-[#CBD5E1]">
+                        {getYearFrom()} – {getYearTo()}
                     </span>
                 </div>
                 <Slider
@@ -223,8 +230,10 @@ const FilterPanel = () => {
                     value={[getYearFrom(), getYearTo()]}
                     onValueChange={([from, to]) => {
                         const next = new URLSearchParams(params);
-                        if (from > 1970) next.set("yearFrom", String(from)); else next.delete("yearFrom");
-                        if (to < CURRENT_YEAR) next.set("yearTo", String(to)); else next.delete("yearTo");
+                        if (from > 1970) next.set("yearFrom", String(from));
+                        else next.delete("yearFrom");
+                        if (to < CURRENT_YEAR) next.set("yearTo", String(to));
+                        else next.delete("yearTo");
                         next.delete("page");
                         setParams(next);
                     }}
@@ -232,17 +241,29 @@ const FilterPanel = () => {
                 />
             </div>
 
-            {/* Clear All */}
-            {hasFilters && (
-                <Button
-                    variant="ghost"
-                    onClick={clearAll}
-                    className="w-full text-[#94A3B8] hover:text-[#F59E0B] border border-[#262A36] hover:border-[#F59E0B]/40 transition-all gap-2"
-                >
-                    <X className="w-4 h-4" />
-                    Clear All Filters
-                </Button>
-            )}
+            {/* Bottom Actions */}
+            <div className="flex items-center gap-2.5 pt-2 border-t border-white/[0.06]">
+                {hasActiveFilters && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={clearAll}
+                        className="flex-1 min-h-[42px] bg-transparent border-white/15 text-[#CBD5E1] hover:text-white hover:bg-white/5 gap-1.5 rounded-xl"
+                    >
+                        <X className="w-4 h-4" />
+                        Reset
+                    </Button>
+                )}
+                {onClose && (
+                    <Button
+                        type="button"
+                        onClick={onClose}
+                        className="flex-1 min-h-[42px] bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] font-semibold rounded-xl"
+                    >
+                        Apply
+                    </Button>
+                )}
+            </div>
         </aside>
     );
 };

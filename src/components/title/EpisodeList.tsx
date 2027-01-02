@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Download, Check, Play, Square, CheckSquare } from "lucide-react";
+import { Download, Check, Play, Square, CheckSquare, ListChecks } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { downloadEpisode } from "@/lib/downloads/manager";
+import { downloadEpisode, pickBestTorrentioStream } from "@/lib/downloads/manager";
 import { useDownloadStore } from "@/store/downloads";
 import { useSettingsStore } from "@/store/settings";
 import { backdropUrl } from "@/lib/tmdb";
@@ -22,33 +22,50 @@ interface EpisodeListProps {
     title: string;
     imdbId: string | undefined;
     isTauri: boolean;
-    /* Date formatting helper */
     formatDate: (str?: string) => string;
     posterPath?: string | null;
     backdropPath?: string | null;
 }
 
-const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, selectedEpisode, onSeasonChange, onEpisodeChange, numId, title, imdbId, isTauri, formatDate, posterPath, backdropPath }: EpisodeListProps) => {
+const EpisodeList = ({
+    seasons,
+    seasonData,
+    isLoadingSeason,
+    selectedSeason,
+    selectedEpisode,
+    onSeasonChange,
+    onEpisodeChange,
+    numId,
+    title,
+    imdbId,
+    isTauri,
+    formatDate,
+    posterPath,
+    backdropPath,
+}: EpisodeListProps) => {
     const navigate = useNavigate();
     const { toast } = useToast();
+    const [batchMode, setBatchMode] = useState(false);
     const [seasonDownloading, setSeasonDownloading] = useState(false);
     const [selectedEps, setSelectedEps] = useState<Set<number>>(new Set());
 
     const downloadsStore = useDownloadStore();
     const episodes = seasonData?.episodes ?? [];
-    const allSelected = episodes.length > 0 && episodes.every((ep: any) => selectedEps.has(ep.episode_number));
+    const allSelected =
+        episodes.length > 0 && episodes.every((ep: any) => selectedEps.has(ep.episode_number));
 
     const isEpisodeAvailableOrQueued = (epNum: number) => {
         const epKey = `${numId}:s${selectedSeason}e${epNum}`;
         const isDownloaded = !!downloadsStore.episodeLibrary[epKey];
-        const isInTasks = Object.keys(downloadsStore.tasks).some(k => k.startsWith(epKey));
+        const isInTasks = Object.keys(downloadsStore.tasks).some((k) => k.startsWith(epKey));
         return isDownloaded || isInTasks;
     };
 
     const toggleEp = (num: number) => {
-        setSelectedEps(prev => {
+        setSelectedEps((prev) => {
             const next = new Set(prev);
-            if (next.has(num)) next.delete(num); else next.add(num);
+            if (next.has(num)) next.delete(num);
+            else next.add(num);
             return next;
         });
     };
@@ -57,24 +74,35 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
         if (allSelected) {
             setSelectedEps(new Set());
         } else {
-            setSelectedEps(new Set(episodes.map((ep: any) => ep.episode_number)));
+            const selectable = episodes
+                .map((ep: any) => ep.episode_number)
+                .filter((n: number) => !isEpisodeAvailableOrQueued(n));
+            setSelectedEps(new Set(selectable));
         }
     };
 
+    const playEpisode = (epNumber: number) => {
+        onEpisodeChange(epNumber);
+        navigate(`/watch/${numId}?type=tv&s=${selectedSeason}&e=${epNumber}`);
+    };
+
     const selectedList = Array.from(selectedEps);
-    const selectedNotAlreadyDownloadedOrQueued = selectedList.filter(epNum => !isEpisodeAvailableOrQueued(epNum));
-    const isDownloadDisabled = selectedEps.size === 0 || selectedNotAlreadyDownloadedOrQueued.length === 0;
+    const selectedNotAlreadyDownloadedOrQueued = selectedList.filter(
+        (epNum) => !isEpisodeAvailableOrQueued(epNum)
+    );
+    const isDownloadDisabled =
+        selectedEps.size === 0 || selectedNotAlreadyDownloadedOrQueued.length === 0;
 
     const downloadSelected = async () => {
         if (!imdbId || selectedNotAlreadyDownloadedOrQueued.length === 0) return;
         setSeasonDownloading(true);
-        
-        toast({ 
-            title: "Adding to queue", 
+
+        toast({
+            title: "Adding to queue",
             description: `Queuing ${selectedNotAlreadyDownloadedOrQueued.length} episode(s)...`,
         });
 
-        // Loop over non-downloaded, non-queued selected episodes
+        let queuedCount = 0;
         for (const ep of selectedNotAlreadyDownloadedOrQueued) {
             try {
                 const torrentioUrl = `https://torrentio.strem.fun/stream/series/${imdbId}:${selectedSeason}:${ep}.json`;
@@ -85,222 +113,290 @@ const EpisodeList = ({ seasons, seasonData, isLoadingSeason, selectedSeason, sel
                 const data = await res.json();
 
                 if (!data?.streams?.length) {
-                    console.warn(`No streams found for ${title} S${selectedSeason}:E${ep}`);
                     continue;
                 }
 
-                // Parse resolution from stream name/title — preference: 1080p → 720p → 480p
-                const getRes = (s: any): number => {
-                    const raw = ((s.name ?? '') + ' ' + (s.title ?? '')).toLowerCase();
-                    if (raw.includes('2160') || raw.includes('4k')) return 2160;
-                    if (raw.includes('1080')) return 1080;
-                    if (raw.includes('720')) return 720;
-                    if (raw.includes('480') || raw.includes('hq')) return 480;
-                    if (raw.includes('360')) return 360;
-                    return 0;
-                };
-
-                const { defaultQuality } = useSettingsStore.getState();
-
-                const qualityMap: Record<string, number[]> = {
-                    '720p':  [720, 480, 1080],
-                    '1080p': [1080, 720, 480],
-                    '4K':    [2160, 1080, 720],
-                };
-
-                const fallbacks = qualityMap[defaultQuality] ?? [720, 480, 1080];
-
-                let bestStream: any | undefined;
-                for (const target of fallbacks) {
-                    bestStream = data.streams.find((s: any) => getRes(s) === target);
-                    if (bestStream) break;
-                }
-                if (!bestStream) bestStream = data.streams[0];
+                const { defaultQuality, maxDownloadSizeGb } = useSettingsStore.getState();
+                const bestStream =
+                    pickBestTorrentioStream(data.streams, defaultQuality, maxDownloadSizeGb) ||
+                    data.streams[0];
 
                 const streamUrl = bestStream?.url;
                 const streamInfoHash = bestStream?.infoHash;
-                const magnetUrl = streamUrl?.startsWith('magnet:')
+                const magnetUrl = streamUrl?.startsWith("magnet:")
                     ? streamUrl
                     : streamInfoHash
-                        ? `magnet:?xt=urn:btih:${streamInfoHash}`
-                        : null;
-                if (!magnetUrl) {
-                    console.warn(`No magnet URL for ${title} S${selectedSeason}:E${ep}`);
-                    continue;
-                }
+                      ? `magnet:?xt=urn:btih:${streamInfoHash}`
+                      : null;
+                if (!magnetUrl) continue;
 
                 const infoHash = streamInfoHash || magnetUrl.match(/btih:([a-fA-F0-9]+)/)?.[1];
-                if (!infoHash) {
-                    console.warn(`Could not extract infoHash for ${title} S${selectedSeason}:E${ep}`);
-                    continue;
-                }
+                if (!infoHash) continue;
 
                 const episodeKey = `${numId}:s${selectedSeason}e${ep}`;
                 const taskKey = `${episodeKey}::${infoHash}`;
                 const episodeMedia: StreamVaultMedia = {
                     id: numId,
-                    mediaType: 'tv',
+                    mediaType: "tv",
                     title: `${title} - S${selectedSeason}:E${ep}`,
                     posterPath: posterPath || null,
                     backdropPath: backdropPath || null,
-                    year: '',
+                    year: "",
                     rating: 0,
                     genres: [],
                     status: null,
                 };
 
-                downloadsStore.addTask(episodeMedia, infoHash, magnetUrl || undefined, streamUrl || undefined, taskKey);
+                downloadsStore.addTask(
+                    episodeMedia,
+                    infoHash,
+                    magnetUrl || undefined,
+                    streamUrl || undefined,
+                    taskKey
+                );
+                queuedCount += 1;
             } catch (e) {
                 console.error(`Failed to queue episode ${title} S${selectedSeason}:E${ep}:`, e);
             }
-            // Add a small delay between requests to avoid overloading Torrentio API
-            await new Promise(r => setTimeout(r, 500));
+            await new Promise((r) => setTimeout(r, 400));
         }
 
-        toast({
-            title: "Queue updated",
-            description: `Successfully added ${selectedNotAlreadyDownloadedOrQueued.length} episode(s) to the download queue!`,
-        });
+        if (queuedCount > 0) {
+            toast({
+                title: "Added to downloads",
+                description: `Queued ${queuedCount} of ${selectedNotAlreadyDownloadedOrQueued.length} episode(s). Open Downloads to track progress.`,
+            });
+        } else {
+            toast({
+                title: "No downloadable sources found",
+                description: "Try selecting a different season or streaming directly.",
+                variant: "destructive",
+            });
+        }
 
         setSelectedEps(new Set());
+        setBatchMode(false);
         setSeasonDownloading(false);
     };
 
+    const regularSeasons = seasons.filter((s) => s.season_number > 0);
+
     return (
-        <div className="flex flex-col md:flex-row gap-6">
-            <div className="w-full md:w-48 shrink-0 space-y-2">
-                <h3 className="text-white font-bold mb-3">Seasons</h3>
-                <div className="flex flex-row md:flex-col gap-2 overflow-x-auto pb-2">
-                    {seasons.filter((s: any) => s.season_number > 0).map((s: any) => (
+        <div className="space-y-5">
+            {/* Horizontal season selector (compact above episodes on mobile & desktop) */}
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1 max-w-full">
+                    {regularSeasons.map((s) => (
                         <button
                             key={s.id}
-                            onClick={() => { onSeasonChange(s.season_number); onEpisodeChange(1); setSelectedEps(new Set()); }}
-                            className={`px-4 py-2 rounded-lg text-sm text-left transition-all whitespace-nowrap ${selectedSeason === s.season_number ? "bg-[#F59E0B] text-[#08090C]" : "bg-[#111318] text-[#94A3B8] hover:text-white border border-[#262A36]"}`}
+                            type="button"
+                            onClick={() => {
+                                onSeasonChange(s.season_number);
+                                onEpisodeChange(1);
+                                setSelectedEps(new Set());
+                            }}
+                            className={`px-4 min-h-[40px] rounded-full text-xs font-bold transition-colors whitespace-nowrap shrink-0 border ${
+                                selectedSeason === s.season_number
+                                    ? "bg-[#F59E0B] border-[#F59E0B] text-[#08090C]"
+                                    : "bg-[#111318] border-[#262A36] text-[#94A3B8] hover:text-white"
+                            }`}
                         >
                             Season {s.season_number}
                         </button>
                     ))}
                 </div>
-            </div>
-            <div className="flex-1 space-y-4">
-                <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-white font-bold">
-                        {seasonData?.name || `Season ${selectedSeason}`}
-                        <span className="text-[#64748B] font-normal ml-2 text-sm">{episodes.length} Episodes</span>
-                    </h3>
-                    {isTauri && (
-                        <div className="flex items-center gap-4">
-                            <button
-                                onClick={toggleAll}
-                                className="text-xs font-bold text-[#94A3B8] hover:text-white uppercase tracking-wider transition-colors"
-                            >
-                                {allSelected ? "Deselect All" : "Select All"}
-                            </button>
+
+                {isTauri && episodes.length > 0 && (
+                    <div className="flex items-center gap-2">
+                        {batchMode ? (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={toggleAll}
+                                    className="text-xs font-semibold text-[#94A3B8] hover:text-white min-h-[36px] px-2"
+                                >
+                                    {allSelected ? "Clear" : "Select All"}
+                                </button>
+                                <Button
+                                    size="sm"
+                                    disabled={isDownloadDisabled || seasonDownloading}
+                                    onClick={downloadSelected}
+                                    className="min-h-[38px] bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] font-bold text-xs"
+                                >
+                                    <Download className="w-3.5 h-3.5 mr-1.5" />
+                                    {seasonDownloading ? "Queuing…" : `Queue (${selectedEps.size})`}
+                                </Button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setBatchMode(false);
+                                        setSelectedEps(new Set());
+                                    }}
+                                    className="text-xs font-semibold text-[#64748B] hover:text-white min-h-[36px] px-2"
+                                >
+                                    Done
+                                </button>
+                            </>
+                        ) : (
                             <Button
                                 size="sm"
                                 variant="outline"
-                                disabled={isDownloadDisabled || seasonDownloading}
-                                onClick={downloadSelected}
-                                className={`h-8 px-4 transition-all duration-200 ${
-                                    isDownloadDisabled
-                                        ? "text-[#94A3B8]/50 border-[#262A36] bg-[#111318] cursor-not-allowed"
-                                        : "text-[#F59E0B] hover:text-white border-[#F59E0B]/40 bg-[#F59E0B]/10 hover:bg-[#F59E0B]/20 font-semibold"
-                                }`}
+                                onClick={() => setBatchMode(true)}
+                                className="min-h-[38px] border-[#262A36] bg-[#111318] text-[#94A3B8] hover:text-white text-xs gap-1.5"
                             >
-                                {seasonDownloading ? (
-                                    <span className="w-3.5 h-3.5 mr-2 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                ) : (
-                                    <Download className="w-3.5 h-3.5 mr-2" />
-                                )}
-                                {seasonDownloading ? "Queuing..." : `Download Selected (${selectedEps.size} episodes)`}
+                                <ListChecks className="w-3.5 h-3.5" />
+                                Batch Download
                             </Button>
-                        </div>
-                    )}
-                </div>
-                {isLoadingSeason ? (
-                    <div className="space-y-3">{[1, 2, 3].map(i => <Skeleton key={i} className="h-20 w-full bg-[#111318]" />)}</div>
-                ) : (
-                    <div className="grid gap-3">
-                        {(seasonData?.episodes ?? []).map((ep: any) => {
-                            const epKey = `${numId}:s${selectedSeason}e${ep.episode_number}`;
-                            const epLib = downloadsStore.episodeLibrary;
-                            const isDownloaded = !!epLib[epKey];
-                            const isInTasks = Object.keys(downloadsStore.tasks).some(k => k.startsWith(epKey));
-                            return (
-                                <div
-                                    key={ep.id}
-                                    className={`group p-3 rounded-xl border transition-all flex items-center gap-4 ${selectedEpisode === ep.episode_number ? "bg-[#F59E0B]/10 border-[#F59E0B]/50" : "bg-[#111318] border-[#262A36] hover:border-[#64748B]"}`}
-                                >
-                                    {isTauri && (
-                                        <button
-                                            disabled={isDownloaded || isInTasks}
-                                            onClick={() => toggleEp(ep.episode_number)}
-                                            className={`shrink-0 transition-colors p-1 rounded-md ${
-                                                isDownloaded || isInTasks
-                                                    ? "text-[#262A36] cursor-not-allowed"
-                                                    : "text-[#94A3B8] hover:text-white hover:bg-white/5"
-                                            }`}
-                                            aria-label={selectedEps.has(ep.episode_number) ? "Deselect episode" : "Select episode"}
-                                        >
-                                            {isDownloaded ? (
-                                                <CheckSquare className="w-5 h-5 text-[#34C759]/40" />
-                                            ) : isInTasks ? (
-                                                <CheckSquare className="w-5 h-5 text-[#FF9F0A]/40 animate-pulse" />
-                                            ) : selectedEps.has(ep.episode_number) ? (
-                                                <CheckSquare className="w-5 h-5 text-[#F59E0B]" />
-                                            ) : (
-                                                <Square className="w-5 h-5" />
-                                            )}
-                                        </button>
-                                    )}
-                                    <div className="relative w-32 aspect-video shrink-0 rounded-lg overflow-hidden bg-[#08090C]">
-                                        <img src={backdropUrl(ep.still_path, "w300")} alt={ep.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                                        <button
-                                            onClick={() => { onEpisodeChange(ep.episode_number); navigate(`/watch/${numId}?type=tv&s=${selectedSeason}&e=${ep.episode_number}`); }}
-                                            className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity"
-                                        >
-                                            <Play className="w-8 h-8 text-white fill-current" />
-                                        </button>
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2 mb-1">
-                                            <span className="text-[#F59E0B] text-xs font-bold uppercase tracking-wider">Episode {ep.episode_number}</span>
-                                            <span className="text-[#64748B] text-xs">•</span>
-                                            <span className="text-[#64748B] text-xs">{formatDate(ep.air_date)}</span>
-                                        </div>
-                                        <h4 className="text-white font-semibold truncate group-hover:text-[#F59E0B] transition-colors">{ep.name}</h4>
-                                        <p className="text-[#94A3B8] text-xs line-clamp-2 mt-1 pr-4">{ep.overview || "No overview available for this episode."}</p>
-                                    </div>
-                                    {isTauri && (
-                                        <div className="shrink-0 flex items-center gap-2">
-                                            {isDownloaded ? (
-                                                <span className="flex items-center gap-1.5 bg-[#34C759]/10 text-[#34C759] border border-[#34C759]/20 px-2.5 py-1 rounded-full text-xs font-semibold">
-                                                    <Check className="w-3.5 h-3.5" />
-                                                    Downloaded
-                                                </span>
-                                            ) : isInTasks ? (
-                                                <span className="flex items-center gap-1.5 bg-[#FF9F0A]/10 text-[#FF9F0A] border border-[#FF9F0A]/20 px-2.5 py-1 rounded-full text-xs font-semibold animate-pulse">
-                                                    In Queue
-                                                </span>
-                                            ) : (
-                                                <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    onClick={() => downloadEpisode(numId, title, selectedSeason, ep.episode_number, imdbId || '', posterPath, backdropPath)}
-                                                    className="text-[#94A3B8] hover:text-white hover:bg-white/10 h-8 px-3"
-                                                >
-                                                    <Download className="w-3.5 h-3.5 mr-1" />
-                                                    DL
-                                                </Button>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
+                        )}
                     </div>
                 )}
             </div>
+
+            {isLoadingSeason ? (
+                <div className="space-y-3">
+                    {[1, 2, 3].map((i) => (
+                        <Skeleton key={i} className="h-24 w-full rounded-xl bg-[#111318]" />
+                    ))}
+                </div>
+            ) : (
+                <div className="space-y-2.5">
+                    {episodes.map((ep: any) => {
+                        const epKey = `${numId}:s${selectedSeason}e${ep.episode_number}`;
+                        const isDownloaded = !!downloadsStore.episodeLibrary[epKey];
+                        const isInTasks = Object.keys(downloadsStore.tasks).some((k) =>
+                            k.startsWith(epKey)
+                        );
+                        const isSelected = selectedEpisode === ep.episode_number;
+
+                        return (
+                            <div
+                                key={ep.id}
+                                className={`group p-2.5 sm:p-3 rounded-xl border transition-colors flex items-center gap-3 ${
+                                    isSelected
+                                        ? "bg-[#F59E0B]/[0.08] border-[#F59E0B]/40"
+                                        : "bg-[#111318] border-white/[0.06] hover:border-[#262A36]"
+                                }`}
+                            >
+                                {batchMode && isTauri && (
+                                    <button
+                                        type="button"
+                                        disabled={isDownloaded || isInTasks}
+                                        onClick={() => toggleEp(ep.episode_number)}
+                                        className={`shrink-0 p-1.5 rounded-md ${
+                                            isDownloaded || isInTasks
+                                                ? "text-[#262A36] cursor-not-allowed"
+                                                : "text-[#94A3B8] hover:text-white"
+                                        }`}
+                                        aria-label={
+                                            selectedEps.has(ep.episode_number)
+                                                ? "Deselect episode"
+                                                : "Select episode"
+                                        }
+                                    >
+                                        {isDownloaded ? (
+                                            <CheckSquare className="w-5 h-5 text-[#34C759]/50" />
+                                        ) : isInTasks ? (
+                                            <CheckSquare className="w-5 h-5 text-[#F59E0B]/50" />
+                                        ) : selectedEps.has(ep.episode_number) ? (
+                                            <CheckSquare className="w-5 h-5 text-[#F59E0B]" />
+                                        ) : (
+                                            <Square className="w-5 h-5" />
+                                        )}
+                                    </button>
+                                )}
+
+                                {/* 1-tap play thumbnail with always-visible touch indicator on mobile */}
+                                <button
+                                    type="button"
+                                    onClick={() => playEpisode(ep.episode_number)}
+                                    className="relative w-28 sm:w-32 aspect-video shrink-0 rounded-lg overflow-hidden bg-[#08090C] ring-1 ring-white/10"
+                                    aria-label={`Play Episode ${ep.episode_number}: ${ep.name}`}
+                                >
+                                    <img
+                                        src={backdropUrl(ep.still_path, "w300")}
+                                        alt={ep.name}
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="w-full h-full object-cover"
+                                    />
+                                    <div className="absolute inset-0 flex items-center justify-center bg-black/35 md:bg-black/45 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                                        <span className="w-9 h-9 rounded-full bg-[#F59E0B]/95 flex items-center justify-center shadow-lg">
+                                            <Play className="w-4 h-4 text-[#08090C] fill-[#08090C] ml-0.5" />
+                                        </span>
+                                    </div>
+                                </button>
+
+                                {/* 1-tap play text column */}
+                                <button
+                                    type="button"
+                                    onClick={() => playEpisode(ep.episode_number)}
+                                    className="flex-1 min-w-0 text-left"
+                                >
+                                    <div className="flex items-center gap-1.5 mb-0.5">
+                                        <span className="font-mono text-[11px] font-medium text-[#F59E0B]">
+                                            E{ep.episode_number}
+                                        </span>
+                                        {ep.air_date && (
+                                            <>
+                                                <span className="text-[#64748B] text-[10px]">·</span>
+                                                <span className="font-mono text-[10px] text-[#64748B]">
+                                                    {formatDate(ep.air_date)}
+                                                </span>
+                                            </>
+                                        )}
+                                    </div>
+                                    <h4 className="text-sm font-semibold text-white truncate group-hover:text-[#FBBF24] transition-colors">
+                                        {ep.name}
+                                    </h4>
+                                    <p className="text-xs text-[#94A3B8] line-clamp-2 mt-0.5 leading-snug">
+                                        {ep.overview || "No description available."}
+                                    </p>
+                                </button>
+
+                                {isTauri && !batchMode && (
+                                    <div className="shrink-0">
+                                        {isDownloaded ? (
+                                            <span
+                                                className="w-10 h-10 rounded-full bg-[#34C759]/15 text-[#34C759] flex items-center justify-center"
+                                                title="Downloaded"
+                                            >
+                                                <Check className="w-4 h-4" />
+                                            </span>
+                                        ) : isInTasks ? (
+                                            <span
+                                                className="w-10 h-10 rounded-full bg-[#F59E0B]/15 text-[#F59E0B] flex items-center justify-center text-[10px] font-mono font-bold"
+                                                title="In Queue"
+                                            >
+                                                …
+                                            </span>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    downloadEpisode(
+                                                        numId,
+                                                        title,
+                                                        selectedSeason,
+                                                        ep.episode_number,
+                                                        imdbId || "",
+                                                        posterPath,
+                                                        backdropPath
+                                                    )
+                                                }
+                                                aria-label={`Download Episode ${ep.episode_number}`}
+                                                title={`Download Episode ${ep.episode_number}`}
+                                                className="w-10 h-10 rounded-full bg-[#191C24] border border-white/10 text-[#94A3B8] hover:text-[#F59E0B] hover:border-[#F59E0B]/40 flex items-center justify-center transition-colors"
+                                            >
+                                                <Download className="w-4 h-4" />
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
         </div>
     );
 };

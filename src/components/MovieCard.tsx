@@ -14,7 +14,17 @@ const statusConfig: Record<string, { label: string; className: string }> = {
   leaving: { label: "Leaving Soon", className: "bg-orange-500/20 text-orange-300 border-orange-400/20" },
 };
 
-const MovieCard = ({ media, onClick, subtitle }: { media: StreamVaultMedia, onClick?: () => void, subtitle?: string }) => {
+const MovieCard = ({
+  media,
+  onClick,
+  subtitle,
+  fluid = false,
+}: {
+  media: StreamVaultMedia;
+  onClick?: () => void;
+  subtitle?: string;
+  fluid?: boolean;
+}) => {
   const [imgError, setImgError] = useState(false);
   const statusData = media.status && (media.mediaType === "tv" || media.status === "leaving")
     ? statusConfig[media.status]
@@ -55,6 +65,7 @@ const MovieCard = ({ media, onClick, subtitle }: { media: StreamVaultMedia, onCl
             alt={media.title}
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             loading="lazy"
+            decoding="async"
             onError={() => setImgError(true)}
           />
         ) : (
@@ -66,7 +77,7 @@ const MovieCard = ({ media, onClick, subtitle }: { media: StreamVaultMedia, onCl
 
         {/* Glass rating pill (top-left) */}
         {!subtitle && media.rating > 0 && (
-          <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#08090C]/75 backdrop-blur-md border border-white/10">
+          <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#08090C]/85 md:backdrop-blur-sm border border-white/10">
             <Star className="w-2.5 h-2.5 fill-[#F59E0B] text-[#F59E0B]" />
             <span className="font-mono text-[10px] font-medium text-[#FBBF24] tabular-nums">
               {media.rating.toFixed(1)}
@@ -76,7 +87,7 @@ const MovieCard = ({ media, onClick, subtitle }: { media: StreamVaultMedia, onCl
 
         {/* Status badge (bottom-left, TV / Leaving Soon only) */}
         {statusData && !subtitle && (
-          <span className={`absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider backdrop-blur-md border ${statusData.className}`}>
+          <span className={`absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-[#08090C]/85 md:backdrop-blur-sm border ${statusData.className}`}>
             {statusData.label}
           </span>
         )}
@@ -95,10 +106,10 @@ const MovieCard = ({ media, onClick, subtitle }: { media: StreamVaultMedia, onCl
             onClick={toggleWatchlist}
             title={inWatchlist ? "Remove from watchlist" : "Add to watchlist"}
             aria-label={inWatchlist ? "Remove from watchlist" : "Add to watchlist"}
-            className={`absolute bottom-2.5 right-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-all border backdrop-blur-md ${
+            className={`absolute bottom-2.5 right-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-all border md:backdrop-blur-sm ${
               inWatchlist
                 ? "bg-[#F59E0B] border-[#F59E0B] text-[#08090C] opacity-100"
-                : "bg-[#08090C]/75 border-white/20 text-white opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-[#08090C]"
+                : "bg-[#08090C]/85 border-white/25 text-white opacity-90 md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100 hover:bg-[#08090C]"
             }`}
           >
             {inWatchlist ? <Check className="w-4 h-4" strokeWidth={2.5} /> : <Plus className="w-4 h-4" />}
@@ -134,7 +145,12 @@ const MovieCard = ({ media, onClick, subtitle }: { media: StreamVaultMedia, onCl
   }
 
   return (
-    <Link to={`/title/${media.id}?type=${media.mediaType}`} className="group relative flex-shrink-0 w-[162px] md:w-[184px] cursor-pointer block">
+    <Link
+      to={`/title/${media.id}?type=${media.mediaType}`}
+      className={`group relative flex-shrink-0 cursor-pointer block ${
+        fluid ? "w-full" : "w-[136px] sm:w-[156px] md:w-[180px]"
+      }`}
+    >
       {content}
     </Link>
   );

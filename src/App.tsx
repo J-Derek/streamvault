@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
-import { isDesktopTauri, isTauri } from "@/lib/platform";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { exitAndroidApp, isAndroid, isDesktopTauri, isTauri } from "@/lib/platform";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
@@ -26,6 +26,97 @@ import { useDownloadStore } from "./store/downloads";
 
 import SplashScreen from "@/components/layout/SplashScreen";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { UpdateModal } from "@/components/UpdateModal";
+
+const ROOT_TABS = new Set(["/", "/browse", "/watchlist", "/downloads", "/preview"]);
+
+const AndroidBackHandler = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAndroid) return;
+    const onBack = () => {
+      // 1. Close any open modal, sheet, or drawer first
+      const openDialog = document.querySelector('[data-state="open"][role="dialog"]');
+      if (openDialog) {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        return;
+      }
+      // 2. On Home, exit cleanly to Android home screen
+      if (location.pathname === "/") {
+        exitAndroidApp();
+        return;
+      }
+      // 3. On non-Home root tabs, return directly to Home
+      if (ROOT_TABS.has(location.pathname)) {
+        navigate("/", { replace: true });
+        return;
+      }
+      // 4. On sub-screens, step back safely or fall back to Home
+      if (window.history.length > 1) {
+        navigate(-1);
+      } else {
+        navigate("/", { replace: true });
+      }
+    };
+    window.addEventListener("android-back", onBack);
+    return () => window.removeEventListener("android-back", onBack);
+  }, [location.pathname, navigate]);
+
+  return null;
+};
+
+const ResumeDownloadsDialog = ({
+  open,
+  onOpenChange,
+  pendingTasks,
+  onDismissAll,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  pendingTasks: { key: string; title: string }[];
+  onDismissAll: () => void;
+}) => {
+  const navigate = useNavigate();
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent className="bg-[#111318] border-[#262A36] text-white max-h-[80vh] overflow-y-auto">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Unfinished Downloads</AlertDialogTitle>
+          <AlertDialogDescription className="text-[#94A3B8]">
+            You have {pendingTasks.length} download{pendingTasks.length > 1 ? "s" : ""} from your last session:
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="space-y-2 my-2">
+          {pendingTasks.map((pt) => (
+            <div key={pt.key} className="flex items-center gap-3 px-3 py-2 bg-white/5 rounded-lg">
+              <div className="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse shrink-0" />
+              <span className="text-sm text-white truncate">{pt.title}</span>
+            </div>
+          ))}
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel
+            onClick={onDismissAll}
+            className="bg-transparent border-[#262A36] text-[#94A3B8] hover:text-white hover:bg-white/5"
+          >
+            Dismiss All
+          </AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              onOpenChange(false);
+              navigate("/downloads", { replace: true });
+            }}
+            className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] font-bold"
+          >
+            View Downloads
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+};
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,6 +131,10 @@ const MainLayout = ({ children }: { children: React.ReactNode }) => {
   const location = useLocation();
   const isPlayer = location.pathname.startsWith("/watch/");
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!isDesktopTauri) return;
@@ -218,6 +313,8 @@ const App = () => {
         <SplashScreen />
         <Toaster />
         <BrowserRouter>
+          <AndroidBackHandler />
+          <UpdateModal />
           <MainLayout>
             <ErrorBoundary>
               <Routes>
@@ -235,50 +332,18 @@ const App = () => {
               </Routes>
             </ErrorBoundary>
           </MainLayout>
-        </BrowserRouter>
 
-        {/* Resume unfinished downloads dialog */}
-        <AlertDialog open={showResumeDialog} onOpenChange={setShowResumeDialog}>
-          <AlertDialogContent className="bg-[#1C1C1E] border-[#3A3A3C] text-white max-h-[80vh] overflow-y-auto">
-            <AlertDialogHeader>
-              <AlertDialogTitle>Unfinished Downloads</AlertDialogTitle>
-              <AlertDialogDescription className="text-[#AEAEB2]">
-                You have {pendingTasks.length} download{pendingTasks.length > 1 ? 's' : ''} from your last session:
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="space-y-2 my-2">
-              {pendingTasks.map((pt) => (
-                <div key={pt.key} className="flex items-center gap-3 px-3 py-2 bg-white/5 rounded-lg">
-                  <div className="w-2 h-2 rounded-full bg-[#FF9F0A] animate-pulse shrink-0" />
-                  <span className="text-sm text-white truncate">{pt.title}</span>
-                </div>
-              ))}
-            </div>
-            <AlertDialogFooter>
-              <AlertDialogCancel
-                onClick={() => {
-                  const state = useDownloadStore.getState();
-                  for (const pt of pendingTasks) state.removeTask(pt.key);
-                  setShowResumeDialog(false);
-                }}
-                className="bg-transparent border-[#3A3A3C] text-[#AEAEB2] hover:text-white hover:bg-white/5"
-              >
-                Dismiss All
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  setShowResumeDialog(false);
-                  if (window.location.pathname !== "/downloads") {
-                    window.location.assign("/downloads");
-                  }
-                }}
-                className="bg-[#E50914] hover:bg-[#B00610] text-white"
-              >
-                View Downloads
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          <ResumeDownloadsDialog
+            open={showResumeDialog}
+            onOpenChange={setShowResumeDialog}
+            pendingTasks={pendingTasks}
+            onDismissAll={() => {
+              const state = useDownloadStore.getState();
+              for (const pt of pendingTasks) state.removeTask(pt.key);
+              setShowResumeDialog(false);
+            }}
+          />
+        </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>
   );

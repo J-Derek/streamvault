@@ -13,13 +13,13 @@ const IMG_BASE = 'https://image.tmdb.org/t/p';
 
 // Image URL helpers
 export const posterUrl = (path: string | null, size = 'w342') =>
-    path ? `${IMG_BASE}/${size}${path}` : '/placeholder-poster.svg';
+    path ? `${IMG_BASE}/${size}${path}` : '/placeholder.svg';
 
 export const backdropUrl = (path: string | null, size = 'w1280') =>
-    path ? `${IMG_BASE}/${size}${path}` : '/placeholder-backdrop.svg';
+    path ? `${IMG_BASE}/${size}${path}` : '/placeholder.svg';
 
 export const profileUrl = (path: string | null, size = 'w185') =>
-    path ? `${IMG_BASE}/${size}${path}` : '/placeholder-person.svg';
+    path ? `${IMG_BASE}/${size}${path}` : '/placeholder.svg';
 
 async function tmdbFetch<T>(
     endpoint: string,
@@ -71,6 +71,7 @@ export const getUpcoming = () =>
 export interface DiscoverParams {
     mediaType?: 'movie' | 'tv';
     genres?: number[];
+    genreOperator?: 'and' | 'or';
     minRating?: number;
     yearFrom?: number;
     yearTo?: number;
@@ -87,6 +88,7 @@ export const discoverContent = (params: DiscoverParams) => {
     const {
         mediaType = 'movie',
         genres,
+        genreOperator = 'and',
         minRating,
         yearFrom,
         yearTo,
@@ -99,18 +101,29 @@ export const discoverContent = (params: DiscoverParams) => {
         page = 1,
     } = params;
 
+    const isTV = mediaType === 'tv';
+    const resolvedSort = isTV
+        ? sortBy === 'primary_release_date.desc'
+            ? 'first_air_date.desc'
+            : sortBy === 'title.asc'
+              ? 'name.asc'
+              : sortBy
+        : sortBy;
+
     const query: Record<string, string> = {
-        sort_by: sortBy,
+        sort_by: resolvedSort,
         page: String(page),
         'vote_count.gte': voteCountGte ? String(voteCountGte) : '50',
     };
 
-    if (genres?.length) query.with_genres = genres.join(',');
+    if (genres?.length) {
+        query.with_genres = genres.join(genreOperator === 'or' ? '|' : ',');
+    }
     if (minRating) query['vote_average.gte'] = String(minRating);
-    if (yearFrom) query['primary_release_date.gte'] = `${yearFrom}-01-01`;
-    if (yearTo) query['primary_release_date.lte'] = `${yearTo}-12-31`;
-    if (maxRuntime) query['with_runtime.lte'] = String(maxRuntime);
-    if (minRuntime) query['with_runtime.gte'] = String(minRuntime);
+    if (yearFrom) query[isTV ? 'first_air_date.gte' : 'primary_release_date.gte'] = `${yearFrom}-01-01`;
+    if (yearTo) query[isTV ? 'first_air_date.lte' : 'primary_release_date.lte'] = `${yearTo}-12-31`;
+    if (!isTV && maxRuntime) query['with_runtime.lte'] = String(maxRuntime);
+    if (!isTV && minRuntime) query['with_runtime.gte'] = String(minRuntime);
     if (withKeywords) query.with_keywords = withKeywords;
     if (voteCountLte) query['vote_count.lte'] = String(voteCountLte);
 

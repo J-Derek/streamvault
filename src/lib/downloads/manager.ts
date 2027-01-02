@@ -4,6 +4,9 @@ import { saveToDisk } from "@/lib/persistence";
 import type { StreamVaultMedia } from "@/lib/tmdb-types";
 import { matchFileToEpisode } from "@/lib/downloads/utils";
 import { useSettingsStore } from "@/store/settings";
+import { isAndroid, notifyAndroidDownloadProgress } from "@/lib/platform";
+
+const lastNotifiedMap = new Map<number, number>();
 
 const qualityBoost: Record<string, Record<string, number>> = {
     '720p':  { '720p': 3000, '480p': 2000, '1080p': 1000, '4K': 500 },
@@ -11,14 +14,53 @@ const qualityBoost: Record<string, Record<string, number>> = {
     '4K':    { '4K': 3000, '1080p': 2000, '720p': 1000, '480p': 500 },
 };
 
-export const pickBestTorrentioStream = (streams: any[], defaultQuality: string): any => {
+export const parseStreamSizeGb = (stream: any): number | null => {
+    const raw = `${stream?.title ?? ''} ${stream?.name ?? ''}`;
+    const gbMatch = raw.match(/(\d+(?:\.\d+)?)\s*GB/i);
+    if (gbMatch) return parseFloat(gbMatch[1]);
+    const mbMatch = raw.match(/(\d+(?:\.\d+)?)\s*MB/i);
+    if (mbMatch) return parseFloat(mbMatch[1]) / 1024;
+    if (typeof stream?.sizeBytes === 'number' && stream.sizeBytes > 0) {
+        return stream.sizeBytes / (1024 ** 3);
+    }
+    return null;
+};
+
+export const pickBestTorrentioStream = (
+    streams: any[],
+    defaultQuality: string,
+    maxSizeGb?: number
+): any => {
     if (!streams || streams.length === 0) return null;
 
-    const ranked = streams.map((s) => {
+    const effectiveMaxGb = maxSizeGb ?? useSettingsStore.getState().maxDownloadSizeGb ?? 0;
+
+    // Enforce size cap when enabled: filter to streams within cap first.
+    // If none fit under the cap, sort smallest-first so we never silently pick a 25GB+ remux.
+    let candidates = streams;
+    if (effectiveMaxGb > 0) {
+        const withinCap = streams.filter((s) => {
+            const size = parseStreamSizeGb(s);
+            return size !== null && size <= effectiveMaxGb;
+        });
+        if (withinCap.length > 0) {
+            candidates = withinCap;
+        } else {
+            const sortedSmallest = [...streams].sort((a, b) => {
+                const sa = parseStreamSizeGb(a) ?? Number.POSITIVE_INFINITY;
+                const sb = parseStreamSizeGb(b) ?? Number.POSITIVE_INFINITY;
+                return sa - sb;
+            });
+            return sortedSmallest[0];
+        }
+    }
+
+    const ranked = candidates.map((s) => {
         const rawName = ((s.name ?? '') + ' ' + (s.title ?? '')).toLowerCase();
         const is4K = rawName.includes('2160') || rawName.includes('4k');
         const is1080 = rawName.includes('1080');
         const is720 = rawName.includes('720');
+        const sizeGb = parseStreamSizeGb(s);
 
         const titleLines = (s.title ?? '').split('\n');
         const statsLine = titleLines.find((l: string) => l.includes('👤') || l.includes('💾') || l.includes('⚙')) || (titleLines[1] ?? '');
@@ -40,6 +82,11 @@ export const pickBestTorrentioStream = (streams: any[], defaultQuality: string):
         customRank += boosts[streamQuality] ?? 0;
         if (isTrustedProvider) customRank += 5000;
         customRank += seeds;
+
+        // Avoid huge remuxes when the user prefers 720p or 1080p
+        if (sizeGb !== null && sizeGb > 6 && (defaultQuality === '720p' || defaultQuality === '1080p')) {
+            customRank -= 4000;
+        }
 
         return { stream: s, customRank };
     });
@@ -319,6 +366,26 @@ export const initDownloadManager = async () => {
                 // Only update progress if the task is actively downloading
                 if (state.tasks[taskKey]?.status === 'downloading') {
                     state.updateProgress(taskKey, progress, downloaded_bytes, total_bytes, speed, peers);
+                    if (isAndroid) {
+                        const now = Date.now();
+                        const prev = lastNotifiedMap.get(id) ?? 0;
+                        if (now - prev >= 1500 || progress >= 100) {
+                            lastNotifiedMap.set(id, now);
+                            const title = state.tasks[taskKey]?.media?.title || "StreamVault Download";
+                            const pct = Math.max(0, Math.min(100, Math.round(progress)));
+                            const statusText = speed
+                                ? `${pct}% · ${speed}${peers !== undefined ? ` · ${peers} peers` : ''}`
+                                : `${pct}%`;
+                            notifyAndroidDownloadProgress({
+                                id,
+                                title,
+                                progress: pct,
+                                statusText,
+                                isComplete: false,
+                                isError: false,
+                            });
+                        }
+                    }
                 }
             });
 

@@ -139,14 +139,23 @@ fn percent_decode(s: &str) -> String {
 
 fn decode_p2p_path(s: &str) -> String {
     use base64::{Engine as _, engine::general_purpose};
-    if let Ok(bytes) = general_purpose::STANDARD.decode(s) {
-        if let Ok(utf8_str) = String::from_utf8(bytes) {
-            if utf8_str.contains('/') || utf8_str.contains('\\') || utf8_str.contains(':') {
-                return utf8_str;
-            }
+    let try_b64 = |candidate: &str| -> Option<String> {
+        let bytes = general_purpose::STANDARD.decode(candidate).ok()?;
+        let utf8_str = String::from_utf8(bytes).ok()?;
+        if utf8_str.contains('/') || utf8_str.contains('\\') || utf8_str.contains(':') {
+            Some(utf8_str)
+        } else {
+            None
         }
+    };
+    if let Some(decoded) = try_b64(s) {
+        return decoded;
     }
-    percent_decode(s)
+    let pct = percent_decode(s);
+    if let Some(decoded) = try_b64(&pct) {
+        return decoded;
+    }
+    pct
 }
 
 fn obfuscate(data: &mut [u8], offset: u64) {
@@ -209,6 +218,8 @@ pub struct TorrentInfo {
 
 pub struct TorrentState {
     pub sidecar_process: Mutex<Option<Child>>,
+    #[cfg(target_os = "android")]
+    pub android_engine_task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     pub id_to_info: Mutex<HashMap<u32, TorrentInfo>>,
     pub client: Client,
     pub download_db: DownloadDb,
@@ -222,6 +233,8 @@ impl TorrentState {
         });
         TorrentState {
             sidecar_process: Mutex::new(None),
+            #[cfg(target_os = "android")]
+            android_engine_task: Mutex::new(None),
             id_to_info: Mutex::new(HashMap::new()),
             client,
             download_db,
@@ -553,8 +566,9 @@ fn download_torrent(url: String) -> Result<(), String> {
     }
     #[cfg(target_os = "android")]
     {
-        return Err("External URL opening on Android requires the native Intent plugin".into());
+        Err("External URL opening on Android requires the native Intent plugin".into())
     }
+    #[cfg(not(target_os = "android"))]
     Ok(())
 }
 
@@ -858,8 +872,83 @@ async fn resolve_p2p_file_by_hash(app: AppHandle, state: tauri::State<'_, Torren
     Err(format!("No video file found for hash {}", info_hash))
 }
 
+#[cfg(target_os = "android")]
+async fn start_android_inprocess_engine(
+    streamvault_dir: std::path::PathBuf,
+) -> Result<tauri::async_runtime::JoinHandle<()>, String> {
+    std::fs::create_dir_all(&streamvault_dir)
+        .map_err(|e| format!("Failed to create StreamVault dir: {}", e))?;
+
+    let opts = librqbit::SessionOptions {
+        dht: Some(librqbit::DhtSessionConfig {
+            persistence: None,
+            ..Default::default()
+        }),
+        persistence: None,
+        listen: None,
+        ..Default::default()
+    };
+
+    let session = librqbit::Session::new_with_opts(streamvault_dir, opts)
+        .await
+        .map_err(|e| format!("Failed to init librqbit session: {:#}", e))?;
+
+    let api = librqbit::Api::new(session, None, None);
+    let addr: std::net::SocketAddr = "127.0.0.1:3030".parse().unwrap();
+    let listener = librqbit_dualstack_sockets::TcpListener::bind_tcp(addr, Default::default())
+        .map_err(|e| format!("Failed to bind librqbit HTTP API on 127.0.0.1:3030: {:#}", e))?;
+
+    let http_api = librqbit::http_api::HttpApi::new(
+        api,
+        Some(librqbit::http_api::HttpApiOptions {
+            read_only: false,
+            allow_create: true,
+            ..Default::default()
+        }),
+    );
+
+    let handle = tauri::async_runtime::spawn(async move {
+        if let Err(e) = http_api.make_http_api_and_run(listener, None).await {
+            log::error!("Android in-process librqbit HTTP API exited with error: {:#}", e);
+        }
+    });
+
+    Ok(handle)
+}
+
 #[tauri::command]
 async fn spawn_p2p_engine(app: AppHandle, state: tauri::State<'_, TorrentState>) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    {
+        if let Ok(res) = state.client.get("http://127.0.0.1:3030/torrents").send().await {
+            if res.status().is_success() {
+                return Ok(());
+            }
+        }
+        {
+            let guard = state.android_engine_task.lock().unwrap();
+            if guard.is_some() {
+                return Ok(());
+            }
+        }
+        let handle = start_android_inprocess_engine(get_streamvault_dir(&app)).await?;
+        {
+            let mut guard = state.android_engine_task.lock().unwrap();
+            *guard = Some(handle);
+        }
+        for _ in 0..20 {
+            if let Ok(res) = state.client.get("http://127.0.0.1:3030/torrents").send().await {
+                if res.status().is_success() {
+                    return Ok(());
+                }
+            }
+            tokio::time::sleep(tokio::time::Duration::from_millis(250)).await;
+        }
+        return Ok(());
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
     let mut process_guard = state.sidecar_process.lock().unwrap();
     if process_guard.is_some() {
         return Ok(()); // Already running
@@ -966,16 +1055,29 @@ async fn spawn_p2p_engine(app: AppHandle, state: tauri::State<'_, TorrentState>)
     });
 
     Ok(())
+    }
 }
 
 #[tauri::command]
 async fn kill_p2p_engine(state: tauri::State<'_, TorrentState>) -> Result<(), String> {
-    let mut process_guard = state.sidecar_process.lock().unwrap();
-    if let Some(mut child) = process_guard.take() {
-        let _ = child.kill();
-        let _ = child.wait();
+    #[cfg(target_os = "android")]
+    {
+        let mut guard = state.android_engine_task.lock().unwrap();
+        if let Some(handle) = guard.take() {
+            handle.abort();
+        }
+        return Ok(());
     }
-    Ok(())
+
+    #[cfg(not(target_os = "android"))]
+    {
+        let mut process_guard = state.sidecar_process.lock().unwrap();
+        if let Some(mut child) = process_guard.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -1303,7 +1405,13 @@ async fn open_in_external_player(
             }
         }
     }
+
+    #[cfg(target_os = "android")]
+    {
+        return Err("Use the Android external player chooser to open videos.".to_string());
+    }
     
+    #[cfg(not(target_os = "android"))]
     Ok(())
 }
 
@@ -1532,6 +1640,227 @@ async fn db_list_downloads(state: tauri::State<'_, TorrentState>) -> Result<Vec<
     state.download_db.list_complete()
 }
 
+#[derive(Debug, Serialize)]
+pub struct StorageInfo {
+    pub library_bytes: u64,
+    pub library_files: usize,
+    pub cache_bytes: u64,
+    pub cache_files: usize,
+    pub download_dir: String,
+}
+
+fn normalize_path_key(path: &std::path::Path) -> String {
+    let s = std::fs::canonicalize(path)
+        .unwrap_or_else(|_| path.to_path_buf())
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_lowercase();
+    s.trim_start_matches("//?/").to_string()
+}
+
+fn collect_files_recursive(dir: &std::path::Path, out: &mut Vec<(std::path::PathBuf, u64)>) {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(_) => return,
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_files_recursive(&path, out);
+        } else if path.is_file() {
+            let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+            out.push((path, size));
+        }
+    }
+}
+
+fn remove_empty_dirs_bottom_up(dir: &std::path::Path, preserve_root: bool) {
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                remove_empty_dirs_bottom_up(&path, false);
+            }
+        }
+    }
+    if !preserve_root {
+        let is_empty = std::fs::read_dir(dir)
+            .map(|mut r| r.next().is_none())
+            .unwrap_or(false);
+        if is_empty {
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+}
+
+#[tauri::command]
+async fn get_storage_info(
+    app: AppHandle,
+    state: tauri::State<'_, TorrentState>,
+) -> Result<StorageInfo, String> {
+    let streamvault_dir = get_streamvault_dir(&app);
+    let p2p_cache_dir = app.path().app_data_dir().unwrap_or_default().join("p2p_cache");
+
+    let mut completed_paths = std::collections::HashSet::new();
+    if let Ok(records) = state.download_db.list_complete() {
+        for r in records {
+            if !r.file_path.is_empty() {
+                completed_paths.insert(normalize_path_key(std::path::Path::new(&r.file_path)));
+            }
+        }
+    }
+
+    let mut library_bytes: u64 = 0;
+    let mut library_files: usize = 0;
+    let mut cache_bytes: u64 = 0;
+    let mut cache_files: usize = 0;
+
+    if streamvault_dir.exists() {
+        let mut files = Vec::new();
+        collect_files_recursive(&streamvault_dir, &mut files);
+        for (path, size) in files {
+            if completed_paths.contains(&normalize_path_key(&path)) {
+                library_bytes += size;
+                library_files += 1;
+            } else {
+                cache_bytes += size;
+                cache_files += 1;
+            }
+        }
+    }
+
+    if p2p_cache_dir.exists() {
+        let mut files = Vec::new();
+        collect_files_recursive(&p2p_cache_dir, &mut files);
+        for (_, size) in files {
+            cache_bytes += size;
+            cache_files += 1;
+        }
+    }
+
+    Ok(StorageInfo {
+        library_bytes,
+        library_files,
+        cache_bytes,
+        cache_files,
+        download_dir: streamvault_dir.to_string_lossy().to_string(),
+    })
+}
+
+#[tauri::command]
+async fn clear_app_cache(
+    app: AppHandle,
+    state: tauri::State<'_, TorrentState>,
+) -> Result<u64, String> {
+    let streamvault_dir = get_streamvault_dir(&app);
+    let p2p_cache_dir = app.path().app_data_dir().unwrap_or_default().join("p2p_cache");
+
+    let mut protected_paths = std::collections::HashSet::new();
+    if let Ok(records) = state.download_db.list_complete() {
+        for r in records {
+            if !r.file_path.is_empty() {
+                protected_paths.insert(normalize_path_key(std::path::Path::new(&r.file_path)));
+            }
+        }
+    }
+
+    // Protect files belonging to currently active torrents in rqbit
+    if let Ok(res) = state
+        .client
+        .get("http://127.0.0.1:3030/torrents")
+        .timeout(std::time::Duration::from_secs(2))
+        .send()
+        .await
+    {
+        if let Ok(json) = res.json::<serde_json::Value>().await {
+            if let Some(list) = json.get("torrents").and_then(|t| t.as_array()) {
+                for item in list {
+                    let id_or_hash = item
+                        .get("info_hash")
+                        .and_then(|h| h.as_str())
+                        .map(|s| s.to_string())
+                        .or_else(|| item.get("id").and_then(|i| i.as_u64()).map(|n| n.to_string()));
+                    let Some(key) = id_or_hash else { continue };
+                    let details_url = format!("http://127.0.0.1:3030/torrents/{}", key);
+                    if let Ok(det_res) = state
+                        .client
+                        .get(&details_url)
+                        .timeout(std::time::Duration::from_secs(2))
+                        .send()
+                        .await
+                    {
+                        if let Ok(full) = det_res.json::<serde_json::Value>().await {
+                            let details = full.get("details").unwrap_or(&full);
+                            let folder_name = details.get("name").and_then(|n| n.as_str());
+                            if let Some(files) = details.get("files").and_then(|f| f.as_array()) {
+                                for f in files {
+                                    let mut pb = streamvault_dir.clone();
+                                    if let Some(comps) = f.get("components").and_then(|c| c.as_array()) {
+                                        if let Some(name) = folder_name {
+                                            let first = comps.first().and_then(|c| c.as_str()).unwrap_or("");
+                                            if name != first || comps.len() > 1 {
+                                                pb = pb.join(name);
+                                            }
+                                        }
+                                        for c in comps {
+                                            if let Some(cs) = c.as_str() {
+                                                pb = pb.join(cs);
+                                            }
+                                        }
+                                        protected_paths.insert(normalize_path_key(&pb));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut freed_bytes: u64 = 0;
+
+    if streamvault_dir.exists() {
+        let mut files = Vec::new();
+        collect_files_recursive(&streamvault_dir, &mut files);
+        for (path, size) in files {
+            if !protected_paths.contains(&normalize_path_key(&path)) {
+                if std::fs::remove_file(&path).is_ok() {
+                    freed_bytes += size;
+                }
+            }
+        }
+        remove_empty_dirs_bottom_up(&streamvault_dir, true);
+    }
+
+    if p2p_cache_dir.exists() {
+        let mut files = Vec::new();
+        collect_files_recursive(&p2p_cache_dir, &mut files);
+        for (path, size) in files {
+            if std::fs::remove_file(&path).is_ok() {
+                freed_bytes += size;
+            }
+        }
+        remove_empty_dirs_bottom_up(&p2p_cache_dir, true);
+    }
+
+    if let Some(temp_state) = app.try_state::<TempFilesState>() {
+        if let Ok(mut temps) = temp_state.files.lock() {
+            for file in temps.drain(..) {
+                let p = std::path::Path::new(&file);
+                if p.exists() {
+                    let size = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+                    if std::fs::remove_file(p).is_ok() {
+                        freed_bytes += size;
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(freed_bytes)
+}
+
 #[tauri::command]
 async fn db_remove_download(
     app: tauri::AppHandle,
@@ -1544,6 +1873,29 @@ async fn db_remove_download(
         let path = std::path::Path::new(&record.file_path);
         if path.exists() {
             let _ = std::fs::remove_file(path);
+        }
+
+        // Remove parent torrent folder if it sits inside StreamVault and has no other video > 50MB
+        let streamvault_dir = get_streamvault_dir(&app);
+        if let Some(parent) = path.parent() {
+            let norm_parent = normalize_path_key(parent);
+            let norm_root = normalize_path_key(&streamvault_dir);
+            if norm_parent != norm_root && norm_parent.starts_with(&norm_root) && parent.exists() {
+                let mut remaining_files = Vec::new();
+                collect_files_recursive(parent, &mut remaining_files);
+                let has_large_video = remaining_files.iter().any(|(p, sz)| {
+                    if *sz < 50 * 1024 * 1024 {
+                        return false;
+                    }
+                    matches!(
+                        p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase().as_str(),
+                        "mp4" | "mkv" | "avi" | "webm" | "m4v" | "mov" | "svd"
+                    )
+                });
+                if !has_large_video {
+                    let _ = std::fs::remove_dir_all(parent);
+                }
+            }
         }
 
         info_hash = record.info_hash.clone();
@@ -1713,6 +2065,48 @@ async fn scan_local_library(app: tauri::AppHandle) -> Result<Vec<ScannedFile>, S
     Ok(results)
 }
 
+#[tauri::command]
+async fn download_and_launch_installer(url: String, filename: String) -> Result<String, String> {
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (url, filename);
+        return Err("In-app .exe installer launch is supported on Windows desktop only.".into());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::io::Write;
+        let safe_name: String = filename
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-' || *c == '_')
+            .collect();
+        let file_name = if safe_name.ends_with(".exe") {
+            safe_name
+        } else {
+            "StreamVault-Setup.exe".to_string()
+        };
+        let dest = std::env::temp_dir().join(file_name);
+
+        let client = reqwest::Client::builder()
+            .user_agent("StreamVault-Desktop-Updater")
+            .build()
+            .map_err(|e| e.to_string())?;
+        let resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
+        if !resp.status().is_success() {
+            return Err(format!("Download failed (HTTP {})", resp.status()));
+        }
+        let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
+        let mut file = std::fs::File::create(&dest).map_err(|e| e.to_string())?;
+        file.write_all(&bytes).map_err(|e| e.to_string())?;
+        drop(file);
+
+        std::process::Command::new(&dest)
+            .spawn()
+            .map_err(|e| format!("Failed to launch installer: {}", e))?;
+
+        Ok(dest.to_string_lossy().to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let nav_plugin = tauri::plugin::Builder::<tauri::Wry, ()>::new("navigation")
@@ -1802,6 +2196,26 @@ pub fn run() {
           let state = app.state::<TorrentState>();
           let mut map = state.id_to_info.lock().unwrap();
           *map = id_to_info;
+      }
+
+      // On Android, start the in-process librqbit engine immediately so downloads and status polling work out of the box
+      #[cfg(target_os = "android")]
+      {
+          let handle = app.handle().clone();
+          let engine_dir = streamvault_dir.clone();
+          tauri::async_runtime::spawn(async move {
+              match start_android_inprocess_engine(engine_dir).await {
+                  Ok(task) => {
+                      let state = handle.state::<TorrentState>();
+                      let mut guard = state.android_engine_task.lock().unwrap();
+                      *guard = Some(task);
+                      log::info!("Android in-process librqbit engine started on 127.0.0.1:3030");
+                  }
+                  Err(e) => {
+                      log::error!("Failed to auto-start Android librqbit engine: {}", e);
+                  }
+              }
+          });
       }
 
       // Clean up orphaned DB records (file was deleted outside the app)
@@ -2126,9 +2540,12 @@ pub fn run() {
       db_list_downloads,
       db_remove_download,
       scan_local_library,
+      get_storage_info,
+      clear_app_cache,
       remux_to_mp4,
       find_subtitle_files,
-      get_proxy_port
+      get_proxy_port,
+      download_and_launch_installer
     ])
     .build(tauri::generate_context!())
     .expect("error while building tauri application");

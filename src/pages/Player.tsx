@@ -1,23 +1,25 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Download, Copy, RefreshCw, AlertTriangle, Server, Magnet, Loader2, Home } from "lucide-react";
+import { ArrowLeft, RefreshCw, AlertTriangle, Server, Magnet, Loader2, Home, ListVideo, SkipForward, Maximize, Minimize } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { getMovieDetails, getTVDetails, getExternalIds } from "@/lib/tmdb";
 import { Button } from "@/components/ui/button";
 
-import { normalizeMedia, PROVIDERS } from "@/lib/tmdb-types";
-import { getOfflineStreamUrl, startDownload, getProxyPort } from "@/lib/downloads/manager";
+import { PROVIDERS } from "@/lib/tmdb-types";
+import { getOfflineStreamUrl, getProxyPort } from "@/lib/downloads/manager";
 import { useDownloadStore } from "@/store/downloads";
+import { useSettingsStore } from "@/store/settings";
 import { useToast } from "@/components/ui/use-toast";
 import { TorrentSelector } from "@/components/player/TorrentSelector";
 import VideoPlayer from "@/components/player/VideoPlayer";
+import { EpisodeDrawer } from "@/components/player/EpisodeDrawer";
+import { PlayerGestureHUD, usePlayerGestures } from "@/components/player/PlayerGestureHUD";
+import { saveRecentWatch } from "@/lib/continue-watching";
+import { isAndroid, isDesktopTauri, isTauri, setAndroidFullscreen } from "@/lib/platform";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const FALLBACK_TIMEOUT_MS = 15000;
-
-const isTauri = typeof window !== 'undefined' &&
-  ('__TAURI_INTERNALS__' in window || '__TAURI__' in window || 'isTauri' in window);
 
 const PlayerPage = () => {
     const { id } = useParams<{ id: string }>();
@@ -32,11 +34,18 @@ const PlayerPage = () => {
     const episodeLibrary = useDownloadStore(state => state.episodeLibrary);
 
     const containerRef = useRef<HTMLDivElement>(null);
+    const { hud: gestureHud, startGesture, moveGesture, endGesture } = usePlayerGestures();
     const [showUI, setShowUI] = useState(true);
+    const [episodeDrawerOpen, setEpisodeDrawerOpen] = useState(false);
+    const [isShellFullscreen, setIsShellFullscreen] = useState(false);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    // Default to VidLink
-    const defaultProvider = PROVIDERS.find(p => p.id === "vidlink") || PROVIDERS[1];
+    // Default to user's preferred streaming server
+    const preferredServerId = useSettingsStore.getState().defaultServer;
+    const defaultProvider =
+        PROVIDERS.find(p => p.id === preferredServerId && p.id !== "torrentio") ||
+        PROVIDERS.find(p => p.id === "vidlink") ||
+        PROVIDERS[1];
     const sourceParam = queryParams.get("source") || defaultProvider.id;
     const selectedProvider = PROVIDERS.find(p => p.id === sourceParam) || defaultProvider;
 
@@ -116,7 +125,7 @@ const PlayerPage = () => {
         const episode = parseInt(queryParams.get("e") || "1", 10);
         const infoHash = queryParams.get("infoHash");
         const fileIdx = queryParams.get("fileIdx") || "0";
-        const mirror = queryParams.get("mirror") || "webtor";
+        const mirror = queryParams.get("mirror") || (isTauri ? "native" : "webtor");
 
         let url = "";
         const fmt = (selectedProvider as any).urlFormat || "vidsrc-v2";
@@ -146,8 +155,8 @@ const PlayerPage = () => {
                 : `https://${selectedProvider.domain}/embed/tv/${contentId}/${season}/${episode}`;
         } else if (fmt === "vidlink") {
             url = isMovie
-                ? `https://${selectedProvider.domain}/movie/${numId}`
-                : `https://${selectedProvider.domain}/tv/${numId}/${season}/${episode}`;
+                ? `https://${selectedProvider.domain}/movie/${numId}?autoplay=true`
+                : `https://${selectedProvider.domain}/tv/${numId}/${season}/${episode}?autoplay=true&nextButton=true&autoNext=true`;
         } else if (fmt === "embed-su") {
             url = isMovie
                 ? `https://embed.su/embed/movie/${numId}`
@@ -177,6 +186,94 @@ const PlayerPage = () => {
         return episodeLibrary[key] ? key : undefined;
     }, [isMovie, numId, meta, episodeLibrary]);
 
+    const handleSelectEpisode = useCallback(
+        (targetSeason: number, targetEpisode: number) => {
+            const next = new URLSearchParams(queryParams);
+            next.set("type", "tv");
+            next.set("s", String(targetSeason));
+            next.set("e", String(targetEpisode));
+            const epKey = `${numId}:s${targetSeason}e${targetEpisode}`;
+            if (episodeLibrary[epKey]) next.set("offline", "true");
+            else next.delete("offline");
+            navigate(`/watch/${numId}?${next.toString()}`, { replace: true });
+        },
+        [queryParams, numId, episodeLibrary, navigate]
+    );
+
+    const nextTarget = useMemo(() => {
+        if (isMovie || !meta?.d?.seasons) return null;
+        const seasonsList = (meta.d.seasons as any[]).filter((s) => s.season_number > 0);
+        const curSeason = seasonsList.find((s) => s.season_number === meta.season);
+        if (curSeason && meta.episode < (curSeason.episode_count ?? 0)) {
+            return { season: meta.season, episode: meta.episode + 1 };
+        }
+        const nextSeason = seasonsList.find((s) => s.season_number === meta.season + 1);
+        if (nextSeason && (nextSeason.episode_count ?? 0) > 0) {
+            return { season: nextSeason.season_number, episode: 1 };
+        }
+        return null;
+    }, [isMovie, meta]);
+
+    const toggleShellFullscreen = useCallback(async () => {
+        const nextFS = !isShellFullscreen;
+        if (isAndroid) {
+            setAndroidFullscreen(nextFS);
+            setIsShellFullscreen(nextFS);
+            return;
+        }
+        if (isDesktopTauri) {
+            try {
+                const { getCurrentWindow } = await import("@tauri-apps/api/window");
+                const appWindow = getCurrentWindow();
+                await appWindow.setDecorations(!nextFS);
+                await appWindow.setFullscreen(nextFS);
+                setIsShellFullscreen(nextFS);
+            } catch (e) {
+                console.error("Shell fullscreen failed:", e);
+            }
+            return;
+        }
+        try {
+            if (!document.fullscreenElement && containerRef.current) {
+                await containerRef.current.requestFullscreen();
+                setIsShellFullscreen(true);
+            } else if (document.exitFullscreen) {
+                await document.exitFullscreen();
+                setIsShellFullscreen(false);
+            }
+        } catch (e) {
+            console.error("Web fullscreen failed:", e);
+        }
+    }, [isShellFullscreen]);
+
+    useEffect(() => {
+        const onAndroidFs = (e: Event) => {
+            const detail = (e as CustomEvent<{ fullscreen: boolean }>).detail;
+            setIsShellFullscreen(!!detail?.fullscreen);
+        };
+        const onDomFs = () => setIsShellFullscreen(!!document.fullscreenElement);
+        window.addEventListener("android-fullscreen", onAndroidFs);
+        document.addEventListener("fullscreenchange", onDomFs);
+        return () => {
+            window.removeEventListener("android-fullscreen", onAndroidFs);
+            document.removeEventListener("fullscreenchange", onDomFs);
+        };
+    }, []);
+
+    // Record every watch (online OR offline) into universal Continue Watching
+    useEffect(() => {
+        if (!meta?.d || !numId || isNaN(numId)) return;
+        saveRecentWatch({
+            id: numId,
+            mediaType,
+            title: meta.title || "Untitled",
+            posterPath: meta.d.poster_path || null,
+            season: isMovie ? undefined : meta.season,
+            episode: isMovie ? undefined : meta.episode,
+            source: sourceParam,
+        });
+    }, [numId, mediaType, isMovie, meta?.title, meta?.d?.poster_path, meta?.season, meta?.episode, sourceParam]);
+
     const handleTorrentFallback = useCallback(() => {
         if (!data?.imdb_id) return;
         const next = new URLSearchParams(queryParams);
@@ -203,7 +300,7 @@ const PlayerPage = () => {
     useEffect(() => {
         const hash = queryParams.get("infoHash");
         const mirrorRaw = queryParams.get("mirror");
-        const mirror = mirrorRaw || "webtor";
+        const mirror = mirrorRaw || (isTauri ? "native" : "webtor");
 
         if (sourceParam === "torrentio" && hash && mirror === "native") {
             const magnetUrl = `magnet:?xt=urn:btih:${hash}`;
@@ -274,10 +371,14 @@ const PlayerPage = () => {
 
     useEffect(() => {
         window.addEventListener("mousemove", handleMouseMove);
+        window.addEventListener("pointerdown", handleMouseMove);
+        window.addEventListener("touchstart", handleMouseMove, { passive: true });
         handleMouseMove();
 
         return () => {
             window.removeEventListener("mousemove", handleMouseMove);
+            window.removeEventListener("pointerdown", handleMouseMove);
+            window.removeEventListener("touchstart", handleMouseMove);
             if (timerRef.current) clearTimeout(timerRef.current);
         };
     }, [handleMouseMove]);
@@ -409,6 +510,45 @@ const PlayerPage = () => {
                             )}
                         </div>
                     </div>
+                </div>
+
+                {/* Right unified player actions (Episodes, Next Ep, Rotate/Fullscreen) */}
+                <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto shrink-0 mt-1">
+                    {!isMovie && meta?.d?.seasons && (
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => setEpisodeDrawerOpen(true)}
+                                aria-label="Episodes"
+                                title="Episodes"
+                                className="min-h-[38px] px-3 rounded-full bg-black/60 border border-white/15 text-white hover:border-[#F59E0B]/60 text-xs font-semibold inline-flex items-center gap-1.5"
+                            >
+                                <ListVideo className="w-4 h-4 text-[#F59E0B]" />
+                                <span className="hidden sm:inline">Episodes</span>
+                            </button>
+                            {nextTarget && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleSelectEpisode(nextTarget.season, nextTarget.episode)}
+                                    aria-label="Next Episode"
+                                    title={`Play S${nextTarget.season}E${nextTarget.episode}`}
+                                    className="min-h-[38px] px-3 rounded-full bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] text-xs font-bold inline-flex items-center gap-1"
+                                >
+                                    <span>Next</span>
+                                    <SkipForward className="w-3.5 h-3.5 fill-current" />
+                                </button>
+                            )}
+                        </>
+                    )}
+                    <button
+                        type="button"
+                        onClick={toggleShellFullscreen}
+                        aria-label={isShellFullscreen ? "Exit fullscreen landscape" : "Fullscreen landscape"}
+                        title={isShellFullscreen ? "Exit fullscreen" : "Fullscreen landscape"}
+                        className="w-9 h-9 rounded-full bg-black/60 border border-white/15 text-white hover:border-[#F59E0B]/60 flex items-center justify-center"
+                    >
+                        {isShellFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+                    </button>
                 </div>
             </div>
 
@@ -555,15 +695,68 @@ const PlayerPage = () => {
                             nextEpisodeKey={nextEpisodeKey}
                         />
 
-                        {/* Invisible Trigger Zones for Iframe Mouse Events */}
+                        {/* Invisible Trigger Zones for Iframe Mouse Events & Android Edge Gestures */}
                         {!isOffline && (
                             <>
-                                <div className="absolute top-0 left-0 right-0 h-2 z-[110]" onMouseMove={handleMouseMove} onMouseEnter={handleMouseMove} />
+                                <div
+                                    className="absolute top-0 left-0 right-0 h-12 md:h-2 z-[110]"
+                                    onMouseMove={handleMouseMove}
+                                    onMouseEnter={handleMouseMove}
+                                    onTouchStart={handleMouseMove}
+                                    onClick={handleMouseMove}
+                                />
+                                {isAndroid && (
+                                    <>
+                                        <div
+                                            aria-hidden="true"
+                                            className="absolute left-0 top-20 bottom-20 w-9 z-[105] touch-none"
+                                            onTouchStart={(e) => {
+                                                const y = e.touches[0]?.clientY;
+                                                if (y != null) startGesture("brightness", y);
+                                            }}
+                                            onTouchMove={(e) => {
+                                                const y = e.touches[0]?.clientY;
+                                                if (y != null) moveGesture(y);
+                                            }}
+                                            onTouchEnd={endGesture}
+                                            onTouchCancel={endGesture}
+                                        />
+                                        <div
+                                            aria-hidden="true"
+                                            className="absolute right-0 top-20 bottom-20 w-9 z-[105] touch-none"
+                                            onTouchStart={(e) => {
+                                                const y = e.touches[0]?.clientY;
+                                                if (y != null) startGesture("volume", y);
+                                            }}
+                                            onTouchMove={(e) => {
+                                                const y = e.touches[0]?.clientY;
+                                                if (y != null) moveGesture(y);
+                                            }}
+                                            onTouchEnd={endGesture}
+                                            onTouchCancel={endGesture}
+                                        />
+                                    </>
+                                )}
                             </>
                         )}
                     </>
                 )}
             </div>
+
+            <PlayerGestureHUD hud={gestureHud} />
+
+            {!isMovie && meta?.d?.seasons && (
+                <EpisodeDrawer
+                    open={episodeDrawerOpen}
+                    onOpenChange={setEpisodeDrawerOpen}
+                    showId={numId}
+                    showTitle={title ?? "Episodes"}
+                    seasons={meta.d.seasons}
+                    currentSeason={season}
+                    currentEpisode={episode}
+                    onSelectEpisode={handleSelectEpisode}
+                />
+            )}
         </div>
     );
 };

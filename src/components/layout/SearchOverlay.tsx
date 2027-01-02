@@ -83,33 +83,42 @@ const SearchOverlay = ({ open, onClose }: SearchOverlayProps) => {
             {/* Backdrop click to close */}
             <div className="absolute inset-0" onClick={onClose} />
 
-            <div className="relative z-10 max-w-[800px] w-full mx-auto px-4 pt-24">
+            <div className="relative z-10 max-w-[800px] w-full mx-auto px-4 pt-20 md:pt-24">
                 {/* Input */}
-                <div className="relative">
+                <div className="flex items-center gap-2">
+                <div className="relative flex-1">
                     <SearchIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 text-[#64748B] pointer-events-none" />
                     <input
                         ref={inputRef}
                         type="text"
                         value={query}
                         onChange={(e) => handleInput(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter" && query.trim()) {
+                                navigate(`/search?q=${encodeURIComponent(query.trim())}`);
+                                onClose();
+                            }
+                        }}
                         placeholder="Search movies, TV shows…"
-                        className="w-full h-[60px] bg-[#111318] text-white text-lg placeholder-[#64748B] border border-[#262A36] rounded-xl pl-14 pr-14 outline-none focus:border-[#F59E0B] transition-colors"
+                        className="w-full h-[54px] md:h-[60px] bg-[#111318] text-white text-base md:text-lg placeholder-[#64748B] border border-[#262A36] rounded-xl pl-12 md:pl-14 pr-12 outline-none focus:border-[#F59E0B] transition-colors"
                     />
-                    {query ? (
-                        <button
-                            onClick={() => { setQuery(""); setResults([]); inputRef.current?.focus(); }}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-white transition-colors"
-                        >
-                            <X className="w-5 h-5" />
-                        </button>
-                    ) : (
-                        <button
-                            onClick={onClose}
-                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-white transition-colors"
-                        >
-                            <X className="w-5 h-5" />
-                        </button>
-                    )}
+                    <button
+                        onClick={() => {
+                            if (query) { setQuery(""); setResults([]); inputRef.current?.focus(); }
+                            else { onClose(); }
+                        }}
+                        aria-label={query ? "Clear search" : "Close search"}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-white transition-colors"
+                    >
+                        <X className="w-5 h-5" />
+                    </button>
+                </div>
+                <button
+                    onClick={onClose}
+                    className="md:hidden shrink-0 px-3 h-[54px] text-sm font-semibold text-[#94A3B8] hover:text-white transition-colors"
+                >
+                    Cancel
+                </button>
                 </div>
 
                 {/* Results */}
@@ -153,7 +162,7 @@ const SearchOverlay = ({ open, onClose }: SearchOverlayProps) => {
                     </div>
                 )}
 
-                <p className="text-center text-[#64748B] text-xs mt-4">Press <kbd className="px-1.5 py-0.5 rounded bg-[#191C24] font-mono">Esc</kbd> to close</p>
+                <p className="hidden md:block text-center text-[#64748B] text-xs mt-4">Press <kbd className="px-1.5 py-0.5 rounded bg-[#191C24] font-mono">Esc</kbd> to close</p>
             </div>
         </div>
     );

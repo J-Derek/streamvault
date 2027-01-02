@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { StreamVaultMedia } from '@/lib/tmdb-types';
 import { saveToDisk, loadFromDisk } from '@/lib/persistence';
+import { cancelAndroidDownloadNotification, notifyAndroidDownloadProgress } from '@/lib/platform';
 
 export type DownloadStatus = 'queued' | 'downloading' | 'paused' | 'error' | 'completed';
 
@@ -110,6 +111,9 @@ export const useDownloadStore = create<DownloadState>()(
                         console.error("Failed to stop P2P download:", e);
                     }
                 }
+                if (!isNaN(mediaId)) {
+                    cancelAndroidDownloadNotification(mediaId);
+                }
 
                 set((state) => {
                     const newTasks = { ...state.tasks };
@@ -184,6 +188,13 @@ export const useDownloadStore = create<DownloadState>()(
                 saveToDisk('downloads', { tasks: newTasks, offlineLibrary: newLibrary, episodeLibrary: state.episodeLibrary });
 
                 set({ tasks: newTasks, offlineLibrary: newLibrary });
+                notifyAndroidDownloadProgress({
+                    id: media.id,
+                    title: media.title || "Download complete",
+                    progress: 100,
+                    statusText: "Saved to Downloads — tap to watch",
+                    isComplete: true,
+                });
 
                 // Persist to SQLite database (single source of truth)
                 if (isTauri) {

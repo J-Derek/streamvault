@@ -1,17 +1,18 @@
 import { useState, useEffect } from "react";
-import { Menu, X, Settings, Maximize2, Minimize2, Home, Bookmark, PlaySquare, LayoutGrid } from "lucide-react";
+import { Settings, Maximize2, Minimize2, Home, Bookmark, PlaySquare, LayoutGrid, Download } from "lucide-react";
 import { NavLink, Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
 import SearchOverlay from "@/components/layout/SearchOverlay";
 import BrandLogo from "@/components/BrandLogo";
 import { useDownloadStore } from "@/store/downloads";
-import { isDesktopTauri } from "@/lib/platform";
+import { isDesktopTauri, isTauri } from "@/lib/platform";
+
+const showDownloadsNav = isTauri;
 
 const navLinks = [
   { label: "Home", href: "/" },
   { label: "Browse", href: "/browse" },
   { label: "Watchlist", href: "/watchlist" },
-  ...(isDesktopTauri ? [{ label: "Downloads", href: "/downloads" }] : []),
+  ...(showDownloadsNav ? [{ label: "Downloads", href: "/downloads" }] : []),
   { label: "Preview", href: "/preview" },
 ];
 
@@ -22,7 +23,6 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 const Navbar = () => {
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -158,10 +158,10 @@ const Navbar = () => {
     <>
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
 
-      <nav className="fixed left-0 right-0 z-50 h-16 bg-[#08090C]/80 backdrop-blur-md border-b border-[#262A36]/50 transition-all duration-200 top-0">
+      <nav className="fixed left-0 right-0 z-50 h-16 bg-[#08090C]/95 md:bg-[#08090C]/85 md:backdrop-blur-md border-b border-[#262A36]/50 transition-all duration-200 top-0">
         <div className="flex items-center justify-between h-full px-4 md:px-8 max-w-[1400px] mx-auto">
           {/* Logo lockup */}
-          <Link to="/" aria-label="StreamVault Home" className="shrink-0 group">
+          <Link to="/" replace aria-label="StreamVault Home" className="shrink-0 group">
             <BrandLogo size="md" />
           </Link>
 
@@ -173,6 +173,7 @@ const Navbar = () => {
                 <NavLink
                   key={link.label}
                   to={link.href}
+                  replace
                   end={link.href === "/"}
                   className={navLinkClass}
                 >
@@ -231,85 +232,26 @@ const Navbar = () => {
                 <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
               </svg>
             </button>
-
-            {/* Mobile menu toggle */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="md:hidden text-[#94A3B8] hover:text-white"
-              onClick={() => setMobileOpen(!mobileOpen)}
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            >
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </Button>
           </div>
         </div>
-
-        {/* Mobile drawer */}
-        {mobileOpen && (
-          <div className="md:hidden absolute top-16 right-0 w-64 bg-[#111318] border-l border-[#262A36] shadow-2xl">
-            <div className="flex flex-col p-4 gap-1">
-              {navLinks.map((link) => {
-                const isDownloads = link.label === "Downloads";
-                return (
-                  <NavLink
-                    key={link.label}
-                    to={link.href}
-                    end={link.href === "/"}
-                    className={({ isActive }) =>
-                      `px-4 py-3 text-sm font-medium rounded-md transition-colors ${isActive
-                        ? "text-white bg-[#F59E0B]/10 border-l-2 border-[#F59E0B]"
-                        : "text-[#94A3B8] hover:text-white hover:bg-[#191C24]"
-                      }`
-                    }
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    <span className="flex items-center justify-between w-full">
-                      <span>{link.label}</span>
-                      {isDownloads && activeCount > 0 && (
-                        <span className="relative flex h-2 w-2 mr-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F59E0B] opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-[#F59E0B]"></span>
-                        </span>
-                      )}
-                    </span>
-                  </NavLink>
-                );
-              })}
-              <div className="border-t border-[#262A36] mt-2 pt-2 space-y-1">
-                <Link
-                  to="/settings"
-                  onClick={() => setMobileOpen(false)}
-                  className="block w-full text-left px-4 py-3 text-sm text-[#94A3B8] hover:text-white rounded-md hover:bg-[#191C24] transition-colors"
-                >
-                  Settings
-                </Link>
-                <button
-                  onClick={() => { setMobileOpen(false); setSearchOpen(true); }}
-                  className="w-full text-left px-4 py-3 text-sm text-[#94A3B8] hover:text-white block rounded-md hover:bg-[#191C24] transition-colors"
-                >
-                  Search <kbd className="ml-1 text-xs bg-[#191C24] px-1 rounded">/</kbd>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </nav>
 
       {/* Mobile bottom tab bar (APK / touch ready) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 h-16 bg-[#08090C]/95 backdrop-blur-md border-t border-white/10 flex items-center justify-around px-1"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 h-16 bg-[#08090C]/95 border-t border-white/10 flex items-center justify-around px-1"
       >
         {[
           { label: "Home", href: "/", Icon: Home },
           { label: "Browse", href: "/browse", Icon: LayoutGrid },
           { label: "Watchlist", href: "/watchlist", Icon: Bookmark },
+          ...(showDownloadsNav ? [{ label: "Downloads", href: "/downloads", Icon: Download }] : []),
           { label: "Preview", href: "/preview", Icon: PlaySquare },
         ].map(({ label, href, Icon }) => (
           <NavLink
             key={label}
             to={href}
+            replace
             end={href === "/"}
             className={({ isActive }) =>
               `flex flex-col items-center justify-center min-w-[56px] min-h-[44px] gap-0.5 text-[10px] font-semibold transition-colors ${

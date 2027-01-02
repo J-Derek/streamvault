@@ -16,6 +16,10 @@ commands.allow = [
     "resolve_p2p_file",
     "resolve_p2p_file_by_hash",
     "scan_local_library",
+    "get_storage_info",
+    "clear_app_cache",
+    "browse_custom_player",
+    "delete_file_by_path",
     "db_save_download",
     "db_get_download",
     "db_list_downloads",
@@ -25,5 +29,6 @@ commands.allow = [
     "get_playable_url",
     "remux_to_mp4",
     "find_subtitle_files",
-    "get_proxy_port"
+    "get_proxy_port",
+    "download_and_launch_installer"
 ]

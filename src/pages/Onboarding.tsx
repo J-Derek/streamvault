@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Compass, DownloadCloud, PlayCircle, Film } from "lucide-react";
 import { useSettingsStore, DefaultQuality, PreferredExternalPlayer } from "@/store/settings";
 import BrandLogo from "@/components/BrandLogo";
+import { isDesktopTauri } from "@/lib/platform";
 
 interface OnboardingProps {
     onComplete: () => void;
@@ -183,6 +184,7 @@ const Onboarding = ({ onComplete }: OnboardingProps) => {
                                         </div>
                                     </div>
 
+                                    {isDesktopTauri && (
                                     <div className="space-y-3">
                                         <label className="text-xs font-bold text-[#94A3B8] tracking-wider uppercase">
                                             Offline Playback Fallback
@@ -210,6 +212,7 @@ const Onboarding = ({ onComplete }: OnboardingProps) => {
                                             ))}
                                         </div>
                                     </div>
+                                    )}
                                 </div>
                             </div>
                         )}

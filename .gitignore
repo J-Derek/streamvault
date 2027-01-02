@@ -106,3 +106,6 @@ AGENTS.md
 
 # Agent Artifacts
 artifacts/
+
+# Graphify output
+graphify-out/

@@ -6,7 +6,8 @@ import { useSettingsStore } from '@/store/settings';
 import { getProxyPort } from '@/lib/downloads/manager';
 
 import { useToast } from '@/hooks/use-toast';
-import { isDesktopTauri, isTauri } from '@/lib/platform';
+import { isAndroid, isDesktopTauri, isTauri, openExternalVideoAndroid, setAndroidFullscreen } from '@/lib/platform';
+import { PlayerGestureHUD, usePlayerGestures } from '@/components/player/PlayerGestureHUD';
 
 interface VideoPlayerProps {
     isOffline?: boolean;
@@ -46,6 +47,7 @@ export default function VideoPlayer({
     const { toast } = useToast();
     const videoRef = useRef<HTMLVideoElement>(null);
     const scrubberRef = useRef<HTMLDivElement>(null);
+    const { hud: gestureHud, cssDim, startGesture, moveGesture, endGesture } = usePlayerGestures({ videoRef });
     
     // Playback state
     const [isPlaying, setIsPlaying] = useState(false);
@@ -94,12 +96,31 @@ export default function VideoPlayer({
     const { 
         preferredExternalPlayer, 
         customPlayerPath, 
+        autoPlayNextEpisode,
+        androidAlwaysExternalPlayer,
         setPreferredExternalPlayer, 
         setCustomPlayerPath 
     } = useSettingsStore();
+    const autoLaunchedExternalRef = useRef(false);
 
     const openExternalPlayer = async (playerType: 'system' | 'vlc' | 'mpv' | 'custom', customPath?: string) => {
         if (!isTauri) return;
+        if (isAndroid) {
+            const safePath = filePath && filePath !== 'p2p-engine' ? filePath : null;
+            const launched = openExternalVideoAndroid({
+                filePath: safePath,
+                httpUrl: offlineSrc || null,
+                title,
+            });
+            if (!launched) {
+                toast({
+                    title: "Cannot Open External Player",
+                    description: "Install a video player like VLC or Just Player and try again.",
+                    variant: "destructive",
+                });
+            }
+            return;
+        }
         try {
             const { invoke } = await import('@tauri-apps/api/core');
             let pathArg: string | null = null;
@@ -198,21 +219,33 @@ export default function VideoPlayer({
         return () => clearInterval(interval);
     }, [isOffline, filePath]);
 
-    // Native timeout -> remux logic
+    // Reset playback stage when switching files/episodes
+    useEffect(() => {
+        setPlaybackStage('native');
+        setRemuxError(null);
+        setRemuxedSrc(null);
+        isRemuxCancelledRef.current = false;
+    }, [offlineSrc, filePath]);
+
+    // Native timeout -> remux (desktop) or external player fallback (Android)
     useEffect(() => {
         if (!isOffline) return;
-        console.log("[VideoPlayer] Received offlineSrc:", offlineSrc);
-        console.log("[VideoPlayer] Received filePath:", filePath);
-        if (!filePath || !isTauri) return;
+        if (!filePath && !offlineSrc) return;
+        if (!isTauri) return;
         
         if (playbackStage === 'native') {
+            const timeoutMs = isAndroid ? 7000 : 5000;
             canPlayTimerRef.current = setTimeout(() => {
-                // If it hasn't fired canplay after 5 seconds, attempt remux
-                if (!videoRef.current || videoRef.current.readyState < 3) {
-                    console.log("Native playback timeout, attempting remux...");
-                    attemptRemux();
+                if (!videoRef.current || videoRef.current.readyState < 2) {
+                    if (isAndroid) {
+                        setRemuxError('The built-in player could not decode this video format.');
+                        setPlaybackStage('failed');
+                    } else if (filePath) {
+                        console.log("Native playback timeout, attempting remux...");
+                        attemptRemux();
+                    }
                 }
-            }, 5000);
+            }, timeoutMs);
         }
         
         return () => {
@@ -269,8 +302,13 @@ export default function VideoPlayer({
     const handleVideoError = () => {
         if (playbackStage === 'native') {
             if (canPlayTimerRef.current) clearTimeout(canPlayTimerRef.current);
-            console.log("Native playback error, attempting remux...");
-            attemptRemux();
+            if (isAndroid) {
+                setRemuxError('This video format or codec is not supported by the built-in player.');
+                setPlaybackStage('failed');
+            } else {
+                console.log("Native playback error, attempting remux...");
+                attemptRemux();
+            }
         }
     };
 
@@ -316,14 +354,27 @@ export default function VideoPlayer({
     const handleCanPlay = () => {
         setIsBuffering(false);
         if (canPlayTimerRef.current) clearTimeout(canPlayTimerRef.current);
+        if (videoRef.current && videoRef.current.paused && !videoRef.current.ended) {
+            videoRef.current.play().catch(() => {});
+        }
     };
 
     const handleWaiting = () => {
         setIsBuffering(true);
     };
 
+    // On Android, when user prefers Always External Player, open chooser immediately
+    useEffect(() => {
+        if (!isOffline || !isAndroid || !androidAlwaysExternalPlayer) return;
+        if (!filePath && !offlineSrc) return;
+        if (autoLaunchedExternalRef.current) return;
+        autoLaunchedExternalRef.current = true;
+        setPlaybackStage('failed');
+        openExternalPlayer('system');
+    }, [isOffline, androidAlwaysExternalPlayer, filePath, offlineSrc]);
+
     const handleVideoEnd = () => {
-        if (nextEpisodeKey) {
+        if (nextEpisodeKey && autoPlayNextEpisode) {
             setShowNextOverlay(true);
             setNextCountdown(5);
             nextTimerRef.current = setInterval(() => {
@@ -408,7 +459,7 @@ export default function VideoPlayer({
     }, [isDragging]);
 
     const toggleFullscreen = useCallback(async () => {
-        if (isTauri) {
+        if (isDesktopTauri) {
             try {
                 const { getCurrentWindow } = await import('@tauri-apps/api/window');
                 const appWindow = getCurrentWindow();
@@ -439,6 +490,12 @@ export default function VideoPlayer({
             } catch (err) {
                 console.error("Tauri setFullscreen failed:", err);
             }
+        } else if (isAndroid) {
+            const nextFS = !isFullscreenRef.current;
+            setAndroidFullscreen(nextFS);
+            setIsFullscreen(nextFS);
+            isFullscreenRef.current = nextFS;
+            document.body.classList.toggle('is-fullscreen', nextFS);
         } else {
             if (!document.fullscreenElement && containerRef.current) {
                 containerRef.current.requestFullscreen().catch(console.error);
@@ -482,6 +539,14 @@ export default function VideoPlayer({
             document.body.classList.toggle('is-fullscreen', isFS);
         };
 
+        const handleAndroidFullscreen = (e: Event) => {
+            const customEvent = e as CustomEvent<{ fullscreen: boolean }>;
+            const isFS = !!customEvent.detail?.fullscreen;
+            setIsFullscreen(isFS);
+            isFullscreenRef.current = isFS;
+            document.body.classList.toggle('is-fullscreen', isFS);
+        };
+
         const setupListener = async () => {
             if (isDesktopTauri) {
                 try {
@@ -500,21 +565,23 @@ export default function VideoPlayer({
 
         setupListener();
 
-        // 300ms fallback interval to prevent race conditions
-        const interval = setInterval(updateStates, 300);
-
         // Bind standard & custom event listeners for instant reactivity
         window.addEventListener('resize', updateStates);
         window.addEventListener('fullscreenchange', updateStates);
         window.addEventListener('tauri-fullscreen', handleTauriFullscreen);
+        window.addEventListener('android-fullscreen', handleAndroidFullscreen);
 
         return () => {
-            clearInterval(interval);
             if (unlisten) unlisten();
             document.removeEventListener('fullscreenchange', updateStates);
             window.removeEventListener('resize', updateStates);
             window.removeEventListener('fullscreenchange', updateStates);
             window.removeEventListener('tauri-fullscreen', handleTauriFullscreen);
+            window.removeEventListener('android-fullscreen', handleAndroidFullscreen);
+            if (isAndroid && isFullscreenRef.current) {
+                setAndroidFullscreen(false);
+                document.body.classList.remove('is-fullscreen');
+            }
         };
     }, []);
 
@@ -622,77 +689,121 @@ export default function VideoPlayer({
     }
 
     if (playbackStage === 'failed') {
+        const displayFileName = filePath ? filePath.split(/[/\\]/).pop() : null;
         return (
-            <div className="flex flex-col items-center justify-center text-center p-8 gap-6 w-full h-full bg-[#08090C]">
-                <div className="p-4 rounded-full bg-red-500/10 border border-red-500/20 animate-pulse">
-                    <ExternalLink className="w-12 h-12 text-[#F59E0B]" />
+            <div className="flex flex-col items-center justify-center text-center p-6 sm:p-8 gap-6 w-full h-full bg-[#08090C]">
+                <div className="p-4 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25">
+                    <ExternalLink className="w-10 h-10 text-[#F59E0B]" />
                 </div>
-                <div>
-                    <h2 className="text-white text-2xl font-black tracking-tight mb-2">Built-in Player Failed</h2>
-                    <p className="text-[#94A3B8] text-sm max-w-md mx-auto">
-                        This file format (likely MKV/H.265/AC3) isn't supported natively by the built-in HTML5 player, and the automated MP4 remuxing failed.
+                <div className="max-w-md space-y-2">
+                    <h2 className="font-display text-white text-2xl font-bold tracking-tight">
+                        {isAndroid ? 'Open in External Player' : 'Built-in Player Failed'}
+                    </h2>
+                    <p className="text-[#94A3B8] text-sm leading-relaxed">
+                        {isAndroid
+                            ? 'This file format (often MKV, H.265, or AC3 audio) cannot play inside the built-in player. Open it with VLC, MX Player, MPV, or Just Player.'
+                            : "This file format (likely MKV/H.265/AC3) isn't supported natively by the built-in HTML5 player, and the automated MP4 remuxing failed."}
                     </p>
-                    {remuxError && (
+                    {displayFileName && isAndroid && (
+                        <p className="text-[#64748B] text-xs font-mono bg-[#111318] border border-white/10 px-3 py-2 rounded-lg truncate">
+                            {displayFileName}
+                        </p>
+                    )}
+                    {remuxError && !isAndroid && (
                         <p className="text-[#64748B] text-xs font-mono mt-3 bg-[#111318] border border-[#262A36] p-2 rounded-lg max-w-md mx-auto truncate">
                             Error: {remuxError}
                         </p>
                     )}
                 </div>
                 
-                <div className="flex flex-col gap-3 w-full max-w-sm">
-                    <Button 
-                        onClick={() => openExternalPlayer('vlc')} 
-                        className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] rounded-xl py-6 font-bold flex items-center justify-center gap-2 shadow-lg"
-                    >
-                        <span>Open in VLC Media Player</span>
-                        <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full uppercase">Best</span>
-                    </Button>
-                    
-                    <div className="grid grid-cols-2 gap-2">
+                {isAndroid ? (
+                    <div className="flex flex-col gap-3 w-full max-w-sm">
                         <Button 
-                            variant="outline"
-                            onClick={() => openExternalPlayer('mpv')} 
-                            className="border-[#262A36] hover:bg-[#111318] text-white rounded-xl py-5 text-xs font-bold"
-                        >
-                            Open in MPV
-                        </Button>
-                        <Button 
-                            variant="outline"
                             onClick={() => openExternalPlayer('system')} 
-                            className="border-[#262A36] hover:bg-[#111318] text-white rounded-xl py-5 text-xs font-bold"
+                            className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] rounded-xl min-h-[52px] font-bold flex items-center justify-center gap-2 shadow-lg"
                         >
-                            System Default
+                            <ExternalLink className="w-4 h-4" />
+                            <span>Open in External Player</span>
+                        </Button>
+                        <div className="grid grid-cols-2 gap-2">
+                            <Button 
+                                variant="outline"
+                                onClick={() => {
+                                    setRemuxError(null);
+                                    setPlaybackStage('native');
+                                }} 
+                                className="border-white/10 bg-[#111318] hover:bg-[#191C24] text-white rounded-xl min-h-[44px] text-xs font-semibold"
+                            >
+                                Retry In-App
+                            </Button>
+                            <Button 
+                                variant="outline"
+                                onClick={() => navigate(-1)} 
+                                className="border-white/10 bg-[#111318] hover:bg-[#191C24] text-white rounded-xl min-h-[44px] text-xs font-semibold"
+                            >
+                                Go Back
+                            </Button>
+                        </div>
+                        <p className="text-[#64748B] text-[11px]">
+                            Works with VLC, MX Player, MPV, or any video app installed on your phone.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="flex flex-col gap-3 w-full max-w-sm">
+                        <Button 
+                            onClick={() => openExternalPlayer('vlc')} 
+                            className="bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] rounded-xl py-6 font-bold flex items-center justify-center gap-2 shadow-lg"
+                        >
+                            <span>Open in VLC Media Player</span>
+                            <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full uppercase">Best</span>
+                        </Button>
+                        
+                        <div className="grid grid-cols-2 gap-2">
+                            <Button 
+                                variant="outline"
+                                onClick={() => openExternalPlayer('mpv')} 
+                                className="border-[#262A36] hover:bg-[#111318] text-white rounded-xl py-5 text-xs font-bold"
+                            >
+                                Open in MPV
+                            </Button>
+                            <Button 
+                                variant="outline"
+                                onClick={() => openExternalPlayer('system')} 
+                                className="border-[#262A36] hover:bg-[#111318] text-white rounded-xl py-5 text-xs font-bold"
+                            >
+                                System Default
+                            </Button>
+                        </div>
+
+                        <Button 
+                            variant="ghost"
+                            onClick={async () => {
+                                try {
+                                    const { invoke } = await import("@tauri-apps/api/core");
+                                    const result = await invoke<string | null>("browse_custom_player");
+                                    if (result) {
+                                        setCustomPlayerPath(result);
+                                        setPreferredExternalPlayer("custom");
+                                        openExternalPlayer('custom', result);
+                                    }
+                                } catch (err) {
+                                    console.error(err);
+                                }
+                            }}
+                            className="text-[#94A3B8] hover:text-white text-xs"
+                        >
+                            {customPlayerPath ? `Open in Custom Player (${customPlayerPath.split('\\').pop()})` : "Choose Custom Player Executable..."}
+                        </Button>
+
+                        <Button
+                            variant="link"
+                            onClick={() => navigate('/settings')}
+                            className="text-[#64748B] hover:text-[#94A3B8] text-[11px]"
+                        >
+                            Configure default fallback preferences in Settings
                         </Button>
                     </div>
-
-                    <Button 
-                        variant="ghost"
-                        onClick={async () => {
-                            try {
-                                const { invoke } = await import("@tauri-apps/api/core");
-                                const result = await invoke<string | null>("browse_custom_player");
-                                if (result) {
-                                    setCustomPlayerPath(result);
-                                    setPreferredExternalPlayer("custom");
-                                    openExternalPlayer('custom', result);
-                                }
-                            } catch (err) {
-                                console.error(err);
-                            }
-                        }}
-                        className="text-[#94A3B8] hover:text-white text-xs"
-                    >
-                        {customPlayerPath ? `Open in Custom Player (${customPlayerPath.split('\\').pop()})` : "Choose Custom Player Executable..."}
-                    </Button>
-
-                    <Button
-                        variant="link"
-                        onClick={() => navigate('/settings')}
-                        className="text-[#64748B] hover:text-[#94A3B8] text-[11px]"
-                    >
-                        Configure default fallback preferences in Settings
-                    </Button>
-                </div>
+                )}
             </div>
         );
     }
@@ -703,7 +814,29 @@ export default function VideoPlayer({
             onPointerMove={handlePointerMove}
             onPointerLeave={() => { if(isPlaying && !isDragging) setShowControls(false); }}
             onDoubleClick={toggleFullscreen}
+            onTouchStart={(e) => {
+                if (e.touches.length !== 1) return;
+                const t = e.touches[0];
+                const target = e.target as HTMLElement | null;
+                if (target?.closest('button, input, [role="slider"]')) return;
+                const mid = window.innerWidth / 2;
+                startGesture(t.clientX < mid ? 'brightness' : 'volume', t.clientY);
+            }}
+            onTouchMove={(e) => {
+                if (e.touches.length !== 1) return;
+                moveGesture(e.touches[0].clientY);
+            }}
+            onTouchEnd={endGesture}
+            onTouchCancel={endGesture}
         >
+            {!isAndroid && cssDim < 0.99 && (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-black z-20"
+                    style={{ opacity: Math.min(0.85, 1 - cssDim) }}
+                />
+            )}
+            <PlayerGestureHUD hud={gestureHud} />
             {p2pLoading && (
                 <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 pointer-events-none">
                     <Loader2 className="w-12 h-12 text-[#F59E0B] animate-spin" />
@@ -771,15 +904,17 @@ export default function VideoPlayer({
                     </div>
                     <button
                         onClick={() => {
-                            if (preferredExternalPlayer !== 'custom' || customPlayerPath) {
+                            if (isAndroid) {
+                                openExternalPlayer('system');
+                            } else if (preferredExternalPlayer !== 'custom' || customPlayerPath) {
                                 openExternalPlayer(preferredExternalPlayer);
                             } else {
                                 setShowPlayerModal(true);
                             }
                         }}
-                        className="text-[10px] font-bold text-white bg-[#F59E0B] hover:bg-[#D97706] px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
+                        className="text-[10px] font-bold text-[#08090C] bg-[#F59E0B] hover:bg-[#D97706] px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap"
                     >
-                        Open VLC/MPV
+                        {isAndroid ? 'Open External' : 'Open VLC/MPV'}
                     </button>
                 </div>
             )}
@@ -788,6 +923,8 @@ export default function VideoPlayer({
             <video
                 ref={videoRef}
                 src={playbackStage === 'remuxed' ? (remuxedSrc || '') : (offlineSrc || '')}
+                autoPlay
+                playsInline
                 className="w-full h-full"
                 onClick={togglePlay}
                 onDoubleClick={toggleFullscreen}
@@ -930,18 +1067,22 @@ export default function VideoPlayer({
 
                             <button 
                                 onClick={() => {
-                                    if (preferredExternalPlayer !== 'custom' || customPlayerPath) {
+                                    if (isAndroid) {
+                                        openExternalPlayer('system');
+                                    } else if (preferredExternalPlayer !== 'custom' || customPlayerPath) {
                                         openExternalPlayer(preferredExternalPlayer);
                                     } else {
                                         setShowPlayerModal(true);
                                     }
                                 }} 
                                 onContextMenu={(e) => {
+                                    if (isAndroid) return;
                                     e.preventDefault();
                                     setShowPlayerModal(true);
                                 }}
-                                className="text-white hover:text-[#F59E0B] transition-colors pointer-events-auto" 
-                                title={`Open in External Player (${preferredExternalPlayer === 'system' ? 'System Default' : preferredExternalPlayer === 'custom' ? 'Custom' : preferredExternalPlayer.toUpperCase()}) - Right click to change`}
+                                aria-label="Open in external player"
+                                className="text-white hover:text-[#F59E0B] transition-colors pointer-events-auto min-w-[36px] min-h-[36px] flex items-center justify-center" 
+                                title={isAndroid ? 'Open in External Player' : `Open in External Player (${preferredExternalPlayer === 'system' ? 'System Default' : preferredExternalPlayer === 'custom' ? 'Custom' : preferredExternalPlayer.toUpperCase()}) - Right click to change`}
                             >
                                 <ExternalLink className="w-5 h-5" />
                             </button>

@@ -1,13 +1,13 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "streamvault",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.streamvault.app",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:8082",
-    "beforeDevCommand": "bun run dev",
-    "beforeBuildCommand": "bun run build"
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
   },
   "app": {
     "windows": [

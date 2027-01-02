@@ -11,7 +11,7 @@ import Footer from "@/components/Footer";
 import WatchlistCard from "@/components/watchlist/WatchlistCard";
 import { useWatchlist, type WatchStatus } from "@/store/watchlist";
 
-type SortOption = "date" | "rating" | "alpha" | "leaving";
+type SortOption = "date" | "rating" | "alpha";
 
 const STATUS_TABS: { value: WatchStatus; label: string }[] = [
     { value: "want", label: "Want to Watch" },
@@ -69,19 +69,11 @@ const WatchlistPage = () => {
     return (
         <div className="min-h-screen bg-[#08090C]">
             <Navbar />
-            <div className="pt-24 pb-32 px-4 max-w-[900px] mx-auto">
-                <button
-                    onClick={() => navigate(-1)}
-                    className="flex items-center gap-2 text-[#94A3B8] hover:text-white mb-4 transition-colors group"
-                >
-                    <ChevronLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
-                    <span className="font-semibold text-sm">Back</span>
-                </button>
-
+            <div className="pt-24 pb-28 md:pb-12 px-4 md:px-8 max-w-[1000px] mx-auto">
                 {/* Header */}
-                <div className="mb-8">
-                    <h1 className="text-white text-[28px] font-bold">My Watchlist</h1>
-                    <p className="text-[#94A3B8] mt-1">{items.length} title{items.length !== 1 ? "s" : ""}</p>
+                <div className="mb-6">
+                    <h1 className="font-display text-3xl font-extrabold tracking-tight text-white">Watchlist</h1>
+                    <p className="font-mono text-xs text-[#94A3B8] mt-1">{items.length} title{items.length !== 1 ? "s" : ""} saved</p>
                 </div>
 
                 {items.length === 0 ? (
@@ -99,13 +91,13 @@ const WatchlistPage = () => {
                     </div>
                 ) : (
                     <Tabs defaultValue="want">
-                        {/* Tab bar */}
-                        <TabsList className="w-full justify-start bg-[#111318] border-b border-[#262A36] rounded-none px-0 h-auto mb-0">
+                        {/* Scrollable Pill Tab Bar */}
+                        <TabsList className="w-full justify-start bg-transparent gap-2 overflow-x-auto scrollbar-hide px-0 h-auto pb-3 border-b border-white/[0.08] rounded-none">
                             {STATUS_TABS.map(({ value, label }) => (
                                 <TabsTrigger
                                     key={value}
                                     value={value}
-                                    className="px-4 py-3 rounded-none data-[state=active]:text-white data-[state=active]:border-b-2 data-[state=active]:border-[#F59E0B] data-[state=inactive]:text-[#94A3B8] bg-transparent hover:text-white transition-colors text-sm"
+                                    className="px-3.5 min-h-[38px] rounded-full border border-white/[0.08] bg-[#111318] data-[state=active]:bg-[#F59E0B] data-[state=active]:border-[#F59E0B] data-[state=active]:text-[#08090C] data-[state=inactive]:text-[#94A3B8] hover:text-white transition-colors text-xs font-semibold whitespace-nowrap shrink-0"
                                 >
                                     {label} ({items.filter(i => i.status === value).length})
                                 </TabsTrigger>
@@ -122,7 +114,6 @@ const WatchlistPage = () => {
                                     <SelectItem value="date" className="hover:bg-[#191C24] focus:bg-[#191C24]">Date Added</SelectItem>
                                     <SelectItem value="rating" className="hover:bg-[#191C24] focus:bg-[#191C24]">Rating</SelectItem>
                                     <SelectItem value="alpha" className="hover:bg-[#191C24] focus:bg-[#191C24]">A–Z</SelectItem>
-                                    <SelectItem value="leaving" className="hover:bg-[#191C24] focus:bg-[#191C24]">Leaving Soonest</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -160,15 +151,15 @@ const WatchlistPage = () => {
                 )}
             </div>
 
-            {/* Bulk action bar */}
+            {/* Bulk action bar (sits cleanly above mobile bottom tab bar) */}
             {checked.size > 0 && (
-                <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#111318] border-t border-[#262A36] px-4 py-3 flex items-center justify-between">
-                    <span className="text-white font-medium">{checked.size} selected</span>
-                    <div className="flex items-center gap-3">
+                <div className="fixed bottom-16 md:bottom-0 left-0 right-0 z-50 bg-[#111318] border-t border-white/10 px-4 py-3 flex items-center justify-between">
+                    <span className="text-white font-semibold text-sm">{checked.size} selected</span>
+                    <div className="flex items-center gap-2.5">
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="outline" className="gap-1 bg-[#191C24] border-[#262A36] text-white hover:bg-[#262A36] text-sm">
-                                    Move to <ChevronDown className="w-3 h-3" />
+                                <Button variant="outline" className="gap-1 bg-[#191C24] border-white/10 text-white hover:bg-[#262A36] text-xs min-h-[38px] rounded-xl">
+                                    Move to <ChevronDown className="w-3.5 h-3.5" />
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent className="bg-[#111318] border-[#262A36] text-white">
@@ -179,8 +170,8 @@ const WatchlistPage = () => {
                                 ))}
                             </DropdownMenuContent>
                         </DropdownMenu>
-                        <Button onClick={bulkRemoveSelected} className="gap-1 bg-[#F59E0B] hover:bg-[#D97706] text-[#08090C] text-sm">
-                            <X className="w-3 h-3" /> Remove
+                        <Button onClick={bulkRemoveSelected} className="gap-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold min-h-[38px] rounded-xl">
+                            <X className="w-3.5 h-3.5" /> Remove
                         </Button>
                     </div>
                 </div>

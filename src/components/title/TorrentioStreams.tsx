@@ -16,9 +16,10 @@ interface TorrentioStreamsProps {
     selectedEpisode: number;
     details: any;
     isTauri: boolean;
+    hideFallbackServers?: boolean;
 }
 
-export const TorrentioStreams = ({ torrentData, isLoadingTorrents, numId, mediaType, title, selectedSeason, selectedEpisode, details, isTauri }: TorrentioStreamsProps) => {
+export const TorrentioStreams = ({ torrentData, isLoadingTorrents, numId, mediaType, title, selectedSeason, selectedEpisode, details, isTauri, hideFallbackServers = false }: TorrentioStreamsProps) => {
     const navigate = useNavigate();
     const { defaultQuality } = useSettingsStore();
 
@@ -89,13 +90,22 @@ export const TorrentioStreams = ({ torrentData, isLoadingTorrents, numId, mediaT
 
                 return { ...norm, is4K, is1080, is720, isHDR, fileName, seeds, sizeStr, provider, customRank, isHighlySeeded };
             })
-            .sort((a: any, b: any) => b.customRank - a.customRank);
+            .sort((a: any, b: any) => {
+                // Always rank healthy streams (5+ seeds) above dead/stalled ones
+                const aHealthy = (a.seeds ?? 0) >= 5 ? 1 : 0;
+                const bHealthy = (b.seeds ?? 0) >= 5 ? 1 : 0;
+                if (aHealthy !== bHealthy) return bHealthy - aHealthy;
+                return b.customRank - a.customRank;
+            });
+
+        const activeStreams = parsedStreams.filter((s: any) => (s.seeds ?? 0) > 0);
+        const visibleStreams = activeStreams.length > 0 ? activeStreams : parsedStreams;
 
         streamsContent = (
-            <div className="flex flex-col gap-[3px] max-h-[400px] overflow-y-auto [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-thumb]:bg-[#262A36] [&::-webkit-scrollbar-thumb:hover]:bg-[#F59E0B]">
-                {parsedStreams.map((s: any, idx: number) => (
+            <div className="flex flex-col gap-2 max-h-[460px] overflow-y-auto pr-0.5 scrollbar-hide">
+                {visibleStreams.map((s: any, idx: number) => (
                     <StreamRow
-                        key={idx}
+                        key={`${s.infoHash || "s"}-${idx}`}
                         stream={s}
                         idx={idx}
                         numId={numId}
@@ -115,6 +125,7 @@ export const TorrentioStreams = ({ torrentData, isLoadingTorrents, numId, mediaT
         <>
             {streamsContent}
 
+            {!hideFallbackServers && (
             <div className="mt-3 pt-3 border-t border-white/[0.05]">
                 <p className="text-[#64748B] text-[8px] uppercase font-black tracking-[0.25em] mb-2 opacity-50">Multi-Source Fallback</p>
                 <div className="flex flex-col gap-[3px]">
@@ -133,6 +144,7 @@ export const TorrentioStreams = ({ torrentData, isLoadingTorrents, numId, mediaT
                     ))}
                 </div>
             </div>
+            )}
         </>
     );
 };
